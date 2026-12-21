@@ -1,11 +1,10 @@
 # Pet Companion (萌宠无忧) — Handoff
 
-**Last updated:** 2026-10-16 (sessions 13–15, end of day)
-**Status:** v1.0.0 (build 3) is **LIVE on the App Store** since 2026-06-02 (non-mainland regions). **v1.1.0 (build 5) was SUBMITTED FOR APP REVIEW on 2026-10-16** (manual release) after the user tested the Release build on their iPhone via cable. Live privacy policy updated. All code pushed to GitHub. Backend for v1.1 (DB migrations + 3 edge functions) is **already live in production** and is backward-compatible with the v1.0.0 app.
+**Last updated:** 2026-12-21 (session 17)
+**Status:** **v1.1.0 (build 5) is LIVE on the App Store** (non-mainland regions). Apple approved it after the 2026-10-16 submission; the user clicked Release in App Store Connect and confirmed on 2026-11-14 that the post-launch smoke test of the live App Store build passed. Backend (DB migrations + edge functions) is live in production. All code pushed to GitHub.
 
-**Next step:** wait for Apple's review result (usually 1–2 days).
-- Approved → status "Pending Developer Release" → **user clicks 发布此版本** in App Store Connect → then do the post-launch smoke test (Open items #9).
-- Rejected → user sends the rejection text/screenshot → fix → bump build to 6 (see build-number gotcha) → archive → upload → resubmit.
+**Next step:** nothing blocking today, but **v1.1.1 must ship before 2027-03-29** (Memory Palace links start expiring — see "v1.1.1 to-do"). The user postponed all of it on 2026-12-21; don't start without asking. Other candidates in Open items (custom SMTP for forgot-password, Supabase Pro/backups before growth, RLS performance advisors) or plan v1.2 features.
+- Any future app change: bump build to **6+** (build numbers can't be reused in ASC), archive → upload → submit.
 - **Reply to the user in Chinese.**
 
 ---
@@ -67,7 +66,7 @@ In Claude Code: `cd ~/Desktop/Pet_Companionship` (this Mac: `~/Desktop/Pet_Compa
 
 ---
 
-## Release checklist for v1.1.0 (all done through submission, 2026-10-16)
+## Release checklist for v1.1.0 (all done — live on the App Store)
 
 1. ✅ Version bumped: `MARKETING_VERSION 1.1.0` / build **5** (4 was already used in ASC) (pbxproj ×4 + hardcoded `Info.plist CFBundleVersion` + `app.json version`).
 2. ✅ `PRIVACY.md` updated (effective 2026-10-12, zh/en in sync). The **live policy is a different repo** (`Oscar-HHY/pet-companion-privacy`, files `privacy.md` + identical `README.md`) — copied and pushed 2026-10-16; verified live. Any future policy change must be copied there too.
@@ -75,7 +74,8 @@ In Claude Code: `cd ~/Desktop/Pet_Companionship` (this Mac: `~/Desktop/Pet_Compa
 4. ✅ Archive (command below) → Organizer → Distribute → App Store Connect → Upload.
 5. ✅ Tested via cable install (not TestFlight) on the user's iPhone: AI assistant (new/switch/delete chat; ask about 萌爪动物医院 record), real camera-photo OCR (incl. consent alert), quick regression (login, post, pet profile).
 6. ✅ App Store Connect: create version **1.1.0**, select build 5, "What's New" (新增 AI 宠物助手、病历拍照识别), update **App Privacy** (confirm Photos / Health / Other User Content cover report photos + AI chat; data is sent to Volcengine Ark for processing), App Review notes: where the AI features are + that consent is asked first; reviewer1 account has seed data.
-7. ✅ Submitted 2026-10-16 → after approval **user clicks Release** (manual release).
+7. ✅ Submitted 2026-10-16 → approved → user clicked Release (manual release).
+8. ✅ Post-launch smoke test of the live App Store build passed (confirmed 2026-11-14).
 
 ### Production archive command
 ```
@@ -123,6 +123,17 @@ Main app `ios/mobileapp/Info.plist` **hardcodes `CFBundleVersion`**; the Live Ac
 
 ---
 
+## v1.1.1 to-do (needs an app release; found in the 2026-12-21 review)
+
+1. **⏰ Before 2027-03-29**: `memory_videos.video_url` / `memory_diaries.image_urls` store 1-year signed URLs (7 live, expiring 2027-03-29 → 2027-05-29; 3 are not on the current project's host). Store object paths and sign on display (like `medical_reports`), and convert existing rows.
+2. Hugs/tissues on other people's posts, and marking comments read, don't persist: `toggleInteraction` / `markCommentsAsRead` update rows the caller doesn't own, so RLS matches 0 rows with no error. Use narrow RPCs or a reactions table; don't widen the UPDATE policies.
+3. Move `user_profiles.contact_info` to owner-only storage.
+4. Show a localized message when `generate-pixel-pet` returns `daily_limit_reached` (1.1.0 shows a raw English error).
+
+**Maintainability (do before v1.2 features):** baseline migration for the core tables (only in local `schema.sql`) + align 7 older migration filenames with the remote versions (don't `db push` until then); CI with tsc/ESLint/RLS tests; install CocoaPods, then align Expo deps (`npx expo install --check`; `expo-file-system` is 55, SDK 54 expects 19); split `PetDatabaseService.ts` by domain and merge its 5 copies of the upload code; split big screens only when touching them.
+
+---
+
 ## Open items (non-blocking, cumulative)
 
 1. **Supabase Free tier**: auto-pauses after ~1 week idle; **no automated backups**. Consider Pro ($25/mo) before growth.
@@ -134,7 +145,6 @@ Main app `ios/mobileapp/Info.plist` **hardcodes `CFBundleVersion`**; the Live Ac
 7. Rotate Supabase DB password (deferred).
 8. Monetization: v1.x later, freemium subscription preferred over ads.
 10. Leftover partial CocoaPods gem install in `~/.gem` (from a failed `gem install cocoapods` on system Ruby 2.6, session 14) — harmless; CocoaPods is still NOT usable on this Mac, so no new native modules (e.g. expo-image-manipulator for photo downscaling) until it is installed (needs a newer Ruby, e.g. Homebrew).
-9. Post-launch smoke test of the **live** App Store build (login, post, health record, forgot-password).
 
 ---
 
@@ -152,3 +162,5 @@ Main app `ios/mobileapp/Info.plist` **hardcodes `CFBundleVersion`**; the Live Ac
 - **S12**: mainland-China availability investigated → deferred.
 - **S13–14 (2026-10-10 → 10-13)**: v1.1.0 AI assistant (multi-conversation) + medical report OCR, Ark latency fixes, version bump, review pass + DB security fix; release blocked on Apple ID verification.
 - **S15 (2026-10-16)**: ID verification done; fixed quarantined hermesc; cable-installed Release build on iPhone, user tested OK; uploaded 1.1.0 (build 5); updated live privacy policy repo; App Privacy labels + review notes; **submitted for review**; pushed all commits; switched git GitHub auth to Oscar-HHY.
+- **S16 (2026-11-14)**: v1.1.0 approved, released by the user, live smoke test passed → v1.1.0 live.
+- **S17 (2026-12-21)**: code review; server-side fixes live without an app release: migration `20261221080837` (profile email always kept empty via trigger, `pixel` usage kind) and `generate-pixel-pet` v7 (10 attempts / rolling 24h, counted before the paid call, so failures count too). Not yet tested: a real generation from the live app.

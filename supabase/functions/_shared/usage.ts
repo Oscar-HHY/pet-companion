@@ -4,7 +4,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 // That table has RLS on and no policies, so only this service-role client can
 // touch it — users can't reset their own quota.
 
-export type UsageKind = 'chat' | 'ocr';
+export type UsageKind = 'chat' | 'ocr' | 'pixel';
 
 function admin() {
   return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
