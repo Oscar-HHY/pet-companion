@@ -136,6 +136,8 @@ Main app `ios/mobileapp/Info.plist` **hardcodes `CFBundleVersion`**; the Live Ac
 
 ## Open items (non-blocking, cumulative)
 
+0. **Ark model retirements**: image models are NOT auto-migrated and calls just fail. Check https://docs.volcengine.com/docs/ark/model-deprecation-notice regularly for `doubao-seedream-5-0-flash-260915` (constant in `generate-pixel-pet`) and `doubao-seed-2-1-lite-260915` (`AI_CHAT_MODEL` / `AI_VISION_MODEL` secrets). A new model must be activated in the Ark console before switching.
+
 1. **Supabase Free tier**: auto-pauses after ~1 week idle; **no automated backups**. Consider Pro ($25/mo) before growth.
 2. **Leaked-password protection**: Pro-only, can't enable on Free.
 3. **Performance advisors** (not bugs at current scale): 63 RLS policies call `auth.uid()` per row (wrap as `(select auth.uid())`), 11 unindexed FKs (chat_messages, post_comments, memory_*, friendships, profile_visits).
@@ -163,4 +165,4 @@ Main app `ios/mobileapp/Info.plist` **hardcodes `CFBundleVersion`**; the Live Ac
 - **S13–14 (2026-10-10 → 10-13)**: v1.1.0 AI assistant (multi-conversation) + medical report OCR, Ark latency fixes, version bump, review pass + DB security fix; release blocked on Apple ID verification.
 - **S15 (2026-10-16)**: ID verification done; fixed quarantined hermesc; cable-installed Release build on iPhone, user tested OK; uploaded 1.1.0 (build 5); updated live privacy policy repo; App Privacy labels + review notes; **submitted for review**; pushed all commits; switched git GitHub auth to Oscar-HHY.
 - **S16 (2026-11-14)**: v1.1.0 approved, released by the user, live smoke test passed → v1.1.0 live.
-- **S17 (2026-12-21)**: code review; server-side fixes live without an app release: migration `20261221080837` (profile email always kept empty via trigger, `pixel` usage kind) and `generate-pixel-pet` v7 (10 attempts / rolling 24h, counted before the paid call, so failures count too). Not yet tested: a real generation from the live app.
+- **S17 (2026-12-21)**: code review; server-side fixes live without an app release: migration `20261221080837` (profile email always kept empty via trigger, `pixel` usage kind) and `generate-pixel-pet` (10 attempts / rolling 24h, counted before the paid call, so failures count too). Pixel avatars were failing in production because Ark retired `doubao-seedream-5-0-260128` on 2026-11-24; v8 uses `doubao-seedream-5-0-flash-260915` (user chose the cheapest, ~¥0.12/image) and logs upstream errors. User confirmed a real generation works in the live app.

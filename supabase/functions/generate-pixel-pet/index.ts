@@ -13,7 +13,9 @@ import { getCaller } from '../_shared/auth.ts';
 import { recordUsage, usedInLast24h } from '../_shared/usage.ts';
 
 const SEEDREAM_API_URL = 'https://ark.cn-beijing.volces.com/api/v3/images/generations';
-const MODEL_ID = 'doubao-seedream-5-0-260128';
+// Ark retires models on a schedule (5-0-260128 went offline 2026-11-24) and does not
+// auto-migrate image models: docs.volcengine.com/docs/ark/model-deprecation-notice
+const MODEL_ID = 'doubao-seedream-5-0-flash-260915';
 const DAILY_LIMIT = 10;
 
 Deno.serve(async (req) => {
@@ -90,11 +92,13 @@ Deno.serve(async (req) => {
       upstreamJson?.error?.message ||
       upstreamJson?.message ||
       `seedream_failed_${upstream.status}`;
+    console.warn(`[generate-pixel-pet] upstream ${upstream.status} ${upstreamJson?.error?.code ?? '-'}: ${String(msg).slice(0, 300)}`);
     return json({ error: msg }, 502);
   }
 
   const imageUrl = upstreamJson?.data?.[0]?.url;
   if (!imageUrl) {
+    console.warn('[generate-pixel-pet] no image url in response');
     return json({ error: 'seedream_no_url' }, 502);
   }
 
