@@ -146,7 +146,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
     let active = true;
     setAvatarMap({});
     if (currentUserId) loadAvatarMap(currentUserId).then(map => {
-      if (active) setAvatarMap(map);
+      if (active) setAvatarMap({ walk: map.walk ?? null, bath: map.bath ?? null, play: map.play ?? null });
     });
     return () => { active = false; requestId.current++; };
   }, [loadProfile, currentUserId]));

@@ -143,7 +143,7 @@ Whether you've just brought home a new puppy or you've been a cat parent for yea
 Upload a photo and turn your pet into an adorable 2D pixel-art companion. See it in the app, on the Dynamic Island, and in Home Screen and Lock Screen widgets.
 
 • Widgets
-Keep your pixel pet on your Home Screen or Lock Screen. It changes pose through the day, and the medium widget shows the next vaccination or deworming. Tap to pat it on iOS 17 or later.
+Keep your pixel pet on your Home Screen or Lock Screen. It licks its paws, calls for you and naps right on the Home Screen, and the medium widget shows the next vaccination or deworming. Tap to pat it on iOS 17 or later.
 
 • Health Tracker
 Log symptoms, medical visits, vaccinations, deworming, and weight over time. Pet Companion sends you a local reminder at 9 AM when the next vaccination or deworming is due — like an iOS Reminder, right on your Lock Screen.
@@ -205,7 +205,7 @@ Leave blank for v1, or point at your main GitHub repo or a landing page if you h
 (1.1.1 was never uploaded; 1.2.0 contains everything from it.)
 
 ```
-• 全新桌面与锁屏小组件：你家宠物的像素形象住进主屏幕，随时间换姿势，还会显示下一次疫苗 / 驱虫；点一下就能摸摸它（iOS 17 及以上）
+• 全新桌面与锁屏小组件：你家宠物住进主屏幕，会舔爪子、叫你、打瞌睡，还会显示下一次疫苗 / 驱虫；点一下就能摸摸它（iOS 17 及以上）
 • 灵动岛升级：形象更清晰，也可以摸摸宠物（iOS 17 及以上）
 • 散步、洗澡、陪玩会生成不同姿势的像素形象
 • 新增驱虫提醒：选择 1、2、3 个月后或自定义日期，到期当天上午 9 点提醒你
@@ -216,7 +216,7 @@ Leave blank for v1, or point at your main GitHub repo or a landing page if you h
 ```
 
 ```
-• New Home Screen and Lock Screen widgets: your pixel pet lives on your iPhone, changes pose through the day, and shows the next vaccination or deworming. Tap to pat it (iOS 17 or later)
+• New Home Screen and Lock Screen widgets: your pixel pet lives on your iPhone, washes its paws, calls for you and takes naps, and shows the next vaccination or deworming. Tap to pat it (iOS 17 or later)
 • Better Dynamic Island: a sharper pet you can also pat (iOS 17 or later)
 • Walk, bath and play now generate different pixel poses
 • New deworming reminders: pick 1, 2 or 3 months or your own date, and get a reminder at 9 AM on the due date

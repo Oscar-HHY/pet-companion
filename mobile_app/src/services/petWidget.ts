@@ -26,7 +26,7 @@ async function collect() {
     AsyncStorage.getItem('@pet_companion_settings'),
   ]);
   const poses = Object.fromEntries(Object.entries(avatars).filter(([, uri]) => uri));
-  if (!Object.keys(poses).length && profile?.pixel_avatar_url) poses.walk = profile.pixel_avatar_url;
+  if (!poses.walk && !poses.bath && !poses.play && profile?.pixel_avatar_url) poses.walk = profile.pixel_avatar_url;
   const next = (kind: string, rows: { next_due_date?: string | null }[]) => {
     const date = rows.map(row => row.next_due_date).filter((d): d is string => !!d && isValidDate(d)).sort()[0];
     return date ? [{ kind, date }] : [];

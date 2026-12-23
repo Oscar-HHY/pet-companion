@@ -11,7 +11,7 @@ export interface GeneratePixelPetResult {
  */
 export async function generatePixelPet(
   imageUri: string,
-  pose: import('./liveActivity').ActivityType,
+  pose: import('./companionAvatars').AvatarSlot,
   petBreed: string = 'pet',
   petFeatures: string = 'cute and fluffy',
 ): Promise<GeneratePixelPetResult> {

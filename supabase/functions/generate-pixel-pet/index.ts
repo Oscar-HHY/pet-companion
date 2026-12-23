@@ -2,7 +2,7 @@
 // Proxies pixel-pet avatar generation to Seedream so SEEDREAM_API_KEY stays server-side.
 //
 // Limit: 10 generation attempts per user per rolling 24 hours.
-// Request  (POST JSON):  { imageBase64: string, petBreed?: string, petFeatures?: string }
+// Request  (POST JSON):  { imageBase64: string, petBreed?: string, petFeatures?: string, pose?: 'walk' | 'bath' | 'play' | 'idle' }
 // Response (JSON):       { imageUrl: string }
 //
 // JWT verification is enforced by the Supabase Functions runtime (default behavior).
@@ -69,7 +69,9 @@ Deno.serve(async (req) => {
     ? ' ' + poses[pose] + ' Full body, centred, same proportions and style, plain pastel background, thick clean pixel outlines.'
     : '';
 
-  const prompt = `A cute 2D pixel art avatar of a ${petBreed}, with features: ${petFeatures}. STRICTLY base the animal type, fur color, and markings on the provided reference image. Retro game style, flat solid background.${direction} ANIMAL ONLY, STRICTLY NO HUMANS, NO ANIME GIRLS.`;
+  const prompt = pose === 'idle'
+    ? `A cute 2D pixel art SPRITE SHEET of a ${petBreed}, with features: ${petFeatures}. STRICTLY base the animal type, fur color, and markings on the provided reference image. Exactly 4 equal quadrants (2x2), the same single animal at the same size and position in each, one continuous plain pastel background, no borders, no text. Top left: sitting, mouth closed. Top right: identical but mouth wide open calling. Bottom left: identical but licking a raised front paw. Bottom right: curled up asleep, eyes closed. Retro game style, thick clean pixel outlines. ANIMAL ONLY, STRICTLY NO HUMANS, NO ANIME GIRLS.`
+    : `A cute 2D pixel art avatar of a ${petBreed}, with features: ${petFeatures}. STRICTLY base the animal type, fur color, and markings on the provided reference image. Retro game style, flat solid background.${direction} ANIMAL ONLY, STRICTLY NO HUMANS, NO ANIME GIRLS.`;
 
   try {
     if (await usedInLast24h(userId, 'pixel') >= DAILY_LIMIT) {
@@ -83,6 +85,7 @@ Deno.serve(async (req) => {
 
   const upstream = await fetch(SEEDREAM_API_URL, {
     method: 'POST',
+    signal: AbortSignal.timeout(140_000),
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${apiKey}`,
@@ -94,7 +97,8 @@ Deno.serve(async (req) => {
       response_format: 'url',
       size: '2048x2048',
     }),
-  });
+  }).catch(() => null);
+  if (!upstream) return json({ error: 'upstream_timeout' }, 504);
 
   const upstreamJson = await upstream.json().catch(() => null);
   if (!upstream.ok) {

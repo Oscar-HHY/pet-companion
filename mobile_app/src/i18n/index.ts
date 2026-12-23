@@ -550,6 +550,11 @@ const dict: Record<string, Record<Language, string>> = {
 
   // ── Live Activity / Companion Dock ──
   companion_dock_title: { zh: '灵动陪伴舱', en: 'Companion Dock' },
+  companion_idle: { zh: '动态', en: 'Animated' },
+  widget_idle_success: { zh: '动态形象已保存到主屏幕小组件。', en: 'Your animated avatar is ready for the Home Screen widget.' },
+  widget_idle_preview: { zh: '动态主屏幕小组件预览', en: 'Animated Home Screen widget preview' },
+  widget_idle_generating: { zh: '正在生成动态主屏幕小组件', en: 'Creating your animated Home Screen widget' },
+  widget_idle_wait: { zh: '生成可能需要 1–2 分钟', en: 'Generation can take 1–2 minutes' },
   companion_walk: { zh: '散步', en: 'Walk' },
   companion_bath: { zh: '洗澡', en: 'Bath' },
   companion_play: { zh: '陪玩', en: 'Play' },
@@ -563,10 +568,10 @@ const dict: Record<string, Record<Language, string>> = {
   companion_module_missing: { zh: '原生模块 CompanionActivityModule 未注册 — 请彻底重新构建 Xcode 项目 (Cmd+Shift+K → Cmd+R)', en: 'Native module CompanionActivityModule not registered — please clean rebuild the Xcode project (Cmd+Shift+K → Cmd+R)' },
 
   // ── Widget / Pixel Avatar Manager ──
-  widget_manager_title: { zh: '灵动岛形象管理', en: 'Dynamic Island Avatar Manager' },
+  widget_manager_title: { zh: '像素形象管理', en: 'Pixel Avatar Manager' },
   widget_add_home: { zh: '长按主屏幕 → 点按「+」→ 搜索「萌宠无忧」并添加小组件。', en: 'Touch and hold the Home Screen → tap + → search for 萌宠无忧 and add the widget.' },
-  widget_manager_subtitle: { zh: '为每种陪伴模式设置专属的 2D 像素形象', en: 'Set a unique 2D pixel avatar for each companion mode' },
-  widget_manager_progress: { zh: '已配置 {n}/3 种模式', en: '{n}/3 modes configured' },
+  widget_manager_subtitle: { zh: '为主屏幕小组件和陪伴模式设置像素形象', en: 'Create pixel avatars for your Home Screen widget and companion modes' },
+  widget_manager_progress: { zh: '已配置 {n}/4 个形象', en: '{n}/4 avatars configured' },
   widget_manager_preview_label: { zh: '{label}模式 · 像素形象预览', en: '{label} mode · Pixel avatar preview' },
   widget_manager_generate_body: { zh: '已设为「{label}」模式的灵动岛形象', en: 'Set as the Dynamic Island avatar for "{label}" mode' },
   widget_manager_cancel: { zh: '取消', en: 'Cancel' },
@@ -587,7 +592,7 @@ const dict: Record<string, Record<Language, string>> = {
   widget_manager_generate_success: { zh: '生成成功', en: 'Generated successfully' },
   widget_manager_regenerate_btn: { zh: '重新生成', en: 'Regenerate' },
   widget_manager_tip_modes: { zh: '每种陪伴模式可设置不同的像素形象', en: 'Each companion mode can have its own pixel avatar' },
-  widget_manager_tip_dynamic_island: { zh: '生成的形象将在灵动岛中展示', en: 'The generated avatar appears in the Dynamic Island' },
+  widget_manager_tip_dynamic_island: { zh: '动态形象用于主屏幕小组件，陪伴模式形象也可在灵动岛中展示', en: 'The animated avatar appears on the Home Screen widget. Companion avatars also appear in the Dynamic Island.' },
 };
 
 // ═══════════════════════════════════════════

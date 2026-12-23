@@ -92,7 +92,8 @@ async function scheduleDueReminder(nextDueDate: string, title: string, body: str
     try {
       const id = (await supabase.auth.getSession()).data.session?.user.id;
       if (id) {
-        const local = Object.values(await loadAvatarMap(id)).find(Boolean);
+        const { walk, bath, play } = await loadAvatarMap(id);
+        const local = walk || bath || play;
         const profile = local ? null : await getPetProfile(id);
         const source = local || profile?.pixel_avatar_url || profile?.photo_url;
         if (source) {

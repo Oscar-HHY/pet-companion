@@ -23,11 +23,23 @@ private struct Provider: TimelineProvider {
         let until = Date(timeIntervalSince1970: UserDefaults(suiteName: "group.com.beichen.petcompanion")?.double(forKey: "patUntil") ?? 0)
         var entries = [Entry(date: now, snapshot: snapshot, patted: until > now)]
         if until > now { entries.append(Entry(date: until, snapshot: snapshot)) }
+        let slotStart = hour.addingTimeInterval(Double(Calendar.current.component(.minute, from: now) / 10) * 600)
         for n in 1...24 {
-            let date = hour.addingTimeInterval(Double(n) * 3600)
-            if date > until { entries.append(Entry(date: date, snapshot: snapshot)) }
+            let date = slotStart.addingTimeInterval(Double(n) * 600)
+            if date != until { entries.append(Entry(date: date, snapshot: snapshot, patted: date < until)) }
         }
-        completion(Timeline(entries: entries, policy: .atEnd))
+        completion(Timeline(entries: entries.sorted { $0.date < $1.date }, policy: .atEnd))
+    }
+}
+
+private enum Action {
+    case lick, meow, sleep, pose
+}
+
+private extension Image {
+    @ViewBuilder var widgetArt: some View {
+        if #available(iOS 18, *) { self.widgetAccentedRenderingMode(.accentedDesaturated) }
+        else { self }
     }
 }
 
@@ -37,8 +49,28 @@ private struct PetFace: View {
     private var zh: Bool { entry.snapshot.zh }
     private var hour: Int { Calendar.current.component(.hour, from: entry.date) }
     private var pose: String { (5..<11).contains(hour) ? "walk" : (11..<18).contains(hour) ? "play" : "bath" }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var home: Bool { family == .systemSmall || family == .systemMedium }
+    private var night: Bool { hour >= 22 || hour < 7 }
+    private var action: Action {
+        guard home, let poses = entry.snapshot.pets.first?.poses, poses["sit"] != nil else { return .pose }
+        if entry.patted { return poses["meow"] == nil ? .pose : .meow }
+        if night { return .sleep }
+        let rotation: [Action] = [.lick, .pose, .meow, .lick, .pose, .sleep]
+        let slot = Calendar.current.component(.minute, from: entry.date) / 10
+        let selected = rotation[slot]
+        if selected == .pose && ["walk", "play", "bath"].allSatisfy({ poses[$0] == nil }) { return .lick }
+        return selected
+    }
+
     private var mood: String {
         if entry.patted { return zh ? "最喜欢你啦！" : "Love those pats!" }
+        switch action {
+        case .lick: return zh ? "舔舔小爪子" : "Washing my paws"
+        case .meow: return zh ? "在叫你呢" : "Calling for you"
+        case .sleep: return night ? (zh ? "做个甜甜的梦" : "Sweet dreams") : (zh ? "打个小盹" : "Taking a nap")
+        case .pose: break
+        }
         if hour < 5 || hour >= 22 { return zh ? "做个甜甜的梦" : "Sweet dreams" }
         switch pose {
         case "walk": return zh ? "一起散步吧" : "Time for a walk"
@@ -60,22 +92,45 @@ private struct PetFace: View {
         return kind + " · " + when
     }
     @ViewBuilder private func picture(_ image: UIImage) -> some View {
-        let art = Image(uiImage: image).resizable().interpolation(.none)
-        Group {
-            if #available(iOS 18, *) {
-                art.widgetAccentedRenderingMode(.accentedDesaturated)
-            } else {
-                art
+        let poses = entry.snapshot.pets.first?.poses ?? [:]
+        let base: UIImage = {
+            switch action {
+            case .lick, .meow: return SharedPetStore.image(poses["sit"]) ?? image
+            case .sleep: return SharedPetStore.image(poses["sleep"]) ?? image
+            case .pose: return image
             }
+        }()
+        GeometryReader { geometry in
+            let side = min(geometry.size.width, geometry.size.height)
+            Image(uiImage: base).resizable().interpolation(.none).widgetArt
+                .frame(width: side, height: side)
+                .overlay {
+                    if home && !reduceMotion && (!entry.patted || action == .meow) {
+                        let breathing = action == .sleep || action == .pose
+                        let second = breathing ? base : SharedPetStore.image(poses[action == .lick ? "lick" : "meow"])
+                        if let second {
+                            Image(uiImage: second).resizable().interpolation(.none).widgetArt
+                                .scaleEffect(x: breathing ? 1.015 : 1, y: breathing ? 1.03 : 1, anchor: .bottom)
+                                .mask(alignment: .trailing) {
+                                    Text(Calendar.current.startOfDay(for: entry.date), style: .timer)
+                                        .font(.custom(breathing ? "PetBreath" : action == .lick ? "PetLick" : "PetMeow", fixedSize: side))
+                                        .lineLimit(1).multilineTextAlignment(.trailing)
+                                        .frame(width: side, height: side, alignment: .trailing)
+                                        .environment(\.locale, Locale(identifier: "en_US_POSIX"))
+                                        .accessibilityHidden(true)
+                                }
+                        }
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: family == .accessoryCircular ? 0 : 12))
         }
-        .scaledToFit()
-        .clipShape(RoundedRectangle(cornerRadius: family == .accessoryCircular ? 0 : 12))
+        .aspectRatio(1, contentMode: .fit)
     }
     @ViewBuilder private func petButton(_ image: UIImage) -> some View {
         if #available(iOS 17, *) {
             picture(image)
                 .overlay(alignment: .topTrailing) {
-                    if entry.patted { Image(systemName: "heart.fill").font(.system(size: 20)).foregroundStyle(.pink) }
+                    if entry.patted { Image(systemName: "heart.fill").widgetArt.font(.system(size: 20)).foregroundStyle(.pink) }
                 }
                 .animation(.easeInOut(duration: 0.3), value: entry.patted)
                 // An accentedDesaturated image inside the button label makes taps fall through and open the app.
@@ -112,9 +167,9 @@ private struct PetFace: View {
                 }
             }
         } else if family == .accessoryCircular {
-            Image(systemName: "pawprint.circle").accessibilityLabel(zh ? "打开应用生成宠物" : "Open app to generate a pet")
+            Image(systemName: "pawprint.circle").widgetArt.accessibilityLabel(zh ? "打开应用生成宠物" : "Open app to generate a pet")
         } else {
-            VStack { Image(systemName: "pawprint.fill"); Text(zh ? "打开萌宠无忧，生成你的像素宠物" : "Open Pet Companion to create your pixel pet").font(.caption) }
+            VStack { Image(systemName: "pawprint.fill").widgetArt; Text(zh ? "打开萌宠无忧，生成你的像素宠物" : "Open Pet Companion to create your pixel pet").font(.caption) }
         }
     }
     var body: some View {

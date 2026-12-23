@@ -16,16 +16,35 @@ import { syncPetWidget } from '../services/petWidget';
 import { colors } from '../theme/colors';
 import { useSettings } from '../context/SettingsContext';
 import { useT } from '../i18n';
-import type { ActivityType } from '../services/liveActivity';
+import type { AvatarSlot } from '../services/companionAvatars';
 
 // ── 常量 ──────────────────────────────────────────────────
 const ACTIVITY_SLOTS: Array<{
-  type: ActivityType; label: string; emoji: string; color: string;
+  type: AvatarSlot; label: string; emoji: string; color: string;
 }> = [
+  { type: 'idle', label: '动态小组件', emoji: '🐾', color: '#9C27B0' },
   { type: 'walk', label: '散步', emoji: '🦮', color: '#4CAF50' },
   { type: 'bath', label: '洗澡', emoji: '🛁', color: '#2196F3' },
   { type: 'play', label: '陪玩', emoji: '🎾', color: '#FF9800' },
 ];
+
+const idleSequence = [0, 2, 0, 2, 0, 1, 0, 1, 3, 3];
+
+function IdlePreview({ uri, size, animate = false }: { uri: string; size: number; animate?: boolean }) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (!animate) return;
+    const timer = setInterval(() => setStep(index => (index + 1) % idleSequence.length), 1000);
+    return () => clearInterval(timer);
+  }, [animate]);
+  const frame = idleSequence[step];
+  return (
+    <View style={{ width: size, height: size, borderRadius: 12, overflow: 'hidden' }}>
+      <Image source={{ uri }} style={{ position: 'absolute', width: size * 2, height: size * 2,
+        left: -(frame % 2) * size, top: -Math.floor(frame / 2) * size }} />
+    </View>
+  );
+}
 
 export default function WidgetAssetGeneratorScreen({ navigation }: any) {
   const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark } = useSettings();
@@ -33,7 +52,7 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
 
   const currentUser = useRef<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
-  const [selectedType, setSelectedType] = useState<ActivityType>('walk');
+  const [selectedType, setSelectedType] = useState<AvatarSlot>('walk');
   const [avatarMap, setAvatarMap] = useState<AvatarMap>({});
   const [sourcePhoto, setSourcePhoto] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -92,12 +111,12 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
       setAvatarMap(newMap);
 
       // 同时更新 Supabase（兼容旧逻辑）
-      await updatePixelAvatarUrl(userId, result.imageUrl).catch(() => {});
+      if (selectedType !== 'idle') await updatePixelAvatarUrl(userId, result.imageUrl).catch(() => {});
 
       void syncPetWidget();
       Alert.alert(
         t('widget_manager_generate_success'),
-        t('widget_manager_generate_body').replace('{label}', t(`companion_${selectedType}`)),
+        selectedType === 'idle' ? t('widget_idle_success') : t('widget_manager_generate_body').replace('{label}', t(`companion_${selectedType}`)),
       );
     } catch (e: any) {
       Alert.alert(t('widget_generate_fail'), e instanceof EdgeFunctionError && e.code === 'daily_limit_reached'
@@ -180,16 +199,19 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
                   { backgroundColor: themeCardBg, borderColor: isSelected ? slot.color : 'transparent' },
                 ]}
                 activeOpacity={0.8}
+                disabled={generating}
                 onPress={() => setSelectedType(slot.type)}
               >
-                {hasAvatar ? (
+                {hasAvatar && slot.type === 'idle' ? (
+                  <View style={styles.slotThumb}><IdlePreview uri={avatarMap.idle!} size={48} /></View>
+                ) : hasAvatar ? (
                   <Image source={{ uri: avatarMap[slot.type]! }} style={styles.slotThumb} />
                 ) : (
                   <View style={[styles.slotEmpty, { backgroundColor: slot.color + '18' }]}>
                     <Text style={{ fontSize: 22 }}>{slot.emoji}</Text>
                   </View>
                 )}
-                <Text style={[
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[
                   styles.slotLabel,
                   { color: isSelected ? slot.color : themeSecondaryText, fontWeight: isSelected ? '800' : '600' },
                 ]}>
@@ -214,15 +236,17 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
         <View style={[styles.previewCard, { backgroundColor: themeCardBg }]}>
           <Text style={[styles.previewLabel, { color: themeSecondaryText }]}>
             {ACTIVITY_SLOTS.find(s => s.type === selectedType)?.emoji}{' '}
-            {t('widget_manager_preview_label').replace('{label}', t(`companion_${selectedType}`))}
+            {selectedType === 'idle' ? t('widget_idle_preview') : t('widget_manager_preview_label').replace('{label}', t(`companion_${selectedType}`))}
           </Text>
           <View style={styles.previewCircle}>
             {generating ? (
               <View style={styles.placeholder}>
                 <ActivityIndicator size="large" color={colors.primary} />
-                <Text style={[styles.placeholderTitle, { color: themeTextColor }]}>{t('widget_generating')}</Text>
-                <Text style={[styles.placeholderDesc, { color: themeSecondaryText }]}>{t('widget_generating_desc')}</Text>
+                <Text style={[styles.placeholderTitle, { color: themeTextColor }]}>{t(selectedType === 'idle' ? 'widget_idle_generating' : 'widget_generating')}</Text>
+                <Text style={[styles.placeholderDesc, { color: themeSecondaryText }]}>{t(selectedType === 'idle' ? 'widget_idle_wait' : 'widget_generating_desc')}</Text>
               </View>
+            ) : currentAvatar && selectedType === 'idle' ? (
+              <IdlePreview uri={currentAvatar} size={180} animate />
             ) : currentAvatar ? (
               <PetAvatar imageUrl={currentAvatar} status="happy" size={180} />
             ) : (
@@ -322,7 +346,7 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 13, lineHeight: 20, marginBottom: 20 },
 
   // ── 活动类型卡片 ──
-  slotRow: { flexDirection: 'row', gap: 10, marginBottom: 8 },
+  slotRow: { flexDirection: 'row', gap: 6, marginBottom: 8 },
   slotCard: {
     flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 14,
     borderWidth: 2.5, position: 'relative',

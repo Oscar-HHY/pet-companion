@@ -2,8 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 import type { ActivityType } from './liveActivity';
 
-const slots = ['walk', 'bath', 'play'] as const;
-export type AvatarMap = Partial<Record<ActivityType, string | null>>;
+export type AvatarSlot = ActivityType | 'idle';
+const slots = ['walk', 'bath', 'play', 'idle'] as const;
+export type AvatarMap = Partial<Record<AvatarSlot, string | null>>;
 const storageKey = (userId: string) => `companion_avatar_map_${userId}`;
 const directory = (userId: string) => {
   if (!FileSystem.documentDirectory) throw new Error('Documents directory unavailable');
@@ -30,11 +31,11 @@ async function readMap(userId: string): Promise<AvatarMap> {
   return map;
 }
 
-export const loadAvatarMap = (userId: string) => readMap(userId).catch(() => ({}));
+export const loadAvatarMap = (userId: string): Promise<AvatarMap> => readMap(userId).catch(() => ({}));
 
 const removeFile = (path: string) => FileSystem.deleteAsync(path, { idempotent: true }).catch(() => {});
 let pending = Promise.resolve();
-function changeAvatar(userId: string, slot: ActivityType, imageUrl?: string) {
+function changeAvatar(userId: string, slot: AvatarSlot, imageUrl?: string) {
   const change = pending.then(async () => {
     const map = await readMap(userId);
     const previous = map[slot];
@@ -67,5 +68,5 @@ function changeAvatar(userId: string, slot: ActivityType, imageUrl?: string) {
   return change;
 }
 
-export const saveAvatar = (userId: string, slot: ActivityType, url: string) => changeAvatar(userId, slot, url);
-export const deleteAvatar = (userId: string, slot: ActivityType) => changeAvatar(userId, slot);
+export const saveAvatar = (userId: string, slot: AvatarSlot, url: string) => changeAvatar(userId, slot, url);
+export const deleteAvatar = (userId: string, slot: AvatarSlot) => changeAvatar(userId, slot);
