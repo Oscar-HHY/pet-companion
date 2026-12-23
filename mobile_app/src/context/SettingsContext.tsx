@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { syncPetWidget } from '../services/petWidget';
 
 const STORAGE_KEY = '@pet_companion_settings';
 
@@ -115,7 +116,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const setLanguage = useCallback((lang: Language) => {
     setSettings((prev) => {
       const next = { ...prev, language: lang };
-      persist(next);
+      void persist(next).then(syncPetWidget);
       return next;
     });
   }, [persist]);

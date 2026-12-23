@@ -26,6 +26,7 @@ This Privacy Policy explains what information Pet Companion ("the App", "we") co
 - **Read state**: whether each chat message has been read.
 - **Device permission state**: whether you granted Notifications and Photo Library permission (the actual photos remain on your device unless you choose to upload one).
 - **Scheduled local notifications**: vaccination and deworming reminders are stored on your device via iOS's local notification system. They never leave your device.
+- **Widgets and Live Activities**: your pet's name, pixel pictures and next due dates are copied to storage on your device that the app shares only with its own widget. This copy is not uploaded and is deleted when you sign out.
 
 ### 1.3 Information we do **not** collect
 - No location data
@@ -167,6 +168,7 @@ For any privacy question or request, email **bei.chen725@gmail.com**.
 - **已读状态**：每条聊天消息是否已读。
 - **设备权限状态**：您是否授予了通知和相册权限（除非您主动上传，否则照片本身始终留在您的设备上）。
 - **本地通知**：疫苗和驱虫提醒通过 iOS 系统本地通知机制存储在您的设备上，不会离开设备。
+- **小组件与灵动岛**：宠物名字、像素形象和下一次到期日期会复制到设备上仅供本 App 及其小组件共用的存储空间。该副本不会上传，退出登录时会删除。
 
 ### 1.3 我们**不**收集的信息
 - 位置信息

@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -18,11 +19,11 @@ struct CompanionLiveActivityView: View {
         // ── 锁定屏幕 / 通知栏横幅视图 ──────────────────────
         HStack(spacing: 12) {
             // 宠物头像
-            if let uiImage = UIImage.fromBase64(context.state.petAvatarBase64) {
+            if let uiImage = context.petImage {
                 Image(uiImage: uiImage)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    .frame(width: 42, height: 42)
+                    .frame(width: 48, height: 48)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
             } else {
                 Text(display.emoji)
@@ -30,8 +31,9 @@ struct CompanionLiveActivityView: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("正在陪 \(context.attributes.petName) \(display.label)")
+                Text("\(context.attributes.petName) · \(display.label)")
                     .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
                     .foregroundColor(.primary)
 
                 Text(context.state.startTime, style: .timer)
@@ -41,9 +43,7 @@ struct CompanionLiveActivityView: View {
 
             Spacer()
 
-            Text("🐾")
-                .font(.system(size: 20))
-                .opacity(0.3)
+            ActivityPatButton(context: context)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -71,12 +71,12 @@ struct CompanionLiveActivity: Widget {
                 // ── 展开模式（Expanded） ──────────────────────
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 8) {
-                        if let uiImage = UIImage.fromBase64(context.state.petAvatarBase64) {
+                        if let uiImage = context.petImage {
                             Image(uiImage: uiImage)
                                 .resizable()
                                 .aspectRatio(contentMode: .fill)
-                                .frame(width: 32, height: 32)
-                                .clipShape(Circle())
+                                .frame(width: 52, height: 52)
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
                         } else {
                             Text(context.attributes.display.emoji)
                                 .font(.system(size: 24))
@@ -93,6 +93,8 @@ struct CompanionLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.trailing) {
                     Text(context.attributes.display.label)
                         .font(.system(size: 12, weight: .medium))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .background(Color(hex: context.attributes.display.accentColor)?.opacity(0.2) ?? .orange.opacity(0.2))
@@ -110,22 +112,13 @@ struct CompanionLiveActivity: Widget {
                 }
 
                 DynamicIslandExpandedRegion(.bottom) {
-                    // 装饰性进度条或小爪子
-                    HStack(spacing: 4) {
-                        ForEach(0..<6) { i in
-                            Capsule()
-                                .fill(Color(hex: context.attributes.display.accentColor)?.opacity(Double(i+1)/6.0) ?? .orange)
-                                .frame(height: 4)
-                        }
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 12)
+                    ActivityPatButton(context: context)
                 }
 
             } compactLeading: {
                 // ── 紧凑模式左侧（药丸左边） ──────────────────────
                 HStack(spacing: 4) {
-                    if let uiImage = UIImage.fromBase64(context.state.petAvatarBase64) {
+                    if let uiImage = context.petImage {
                         Image(uiImage: uiImage)
                             .resizable()
                             .aspectRatio(contentMode: .fill)
@@ -148,7 +141,7 @@ struct CompanionLiveActivity: Widget {
 
             } minimal: {
                 // ── 最小模式（当有多个 App 占用灵动岛时） ──────────
-                if let uiImage = UIImage.fromBase64(context.state.petAvatarBase64) {
+                if let uiImage = context.petImage {
                     Image(uiImage: uiImage)
                         .resizable()
                         .aspectRatio(contentMode: .fill)
@@ -197,5 +190,28 @@ private extension UIImage {
             return nil
         }
         return UIImage(data: data)
+    }
+}
+private struct ActivityPatButton: View {
+    let context: ActivityViewContext<CompanionAttributes>
+    var body: some View {
+        if #available(iOS 17, *) {
+            Button(intent: PatActivityIntent(context.activityID)) {
+                Image(systemName: context.state.patted == true ? "heart.fill" : "heart")
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .tint(.pink)
+            .accessibilityLabel(SharedPetStore.read().zh ? "摸摸宠物" : "Pat pet")
+        }
+    }
+}
+
+private extension ActivityViewContext where Attributes == CompanionAttributes {
+    var petImage: UIImage? {
+        if let image = SharedPetStore.image(state.poseFile) { return image }
+        if let legacy = UIImage.fromBase64(state.petAvatarBase64) { return legacy }
+        guard let pet = SharedPetStore.read().pets.first, pet.name == attributes.petName,
+              let file = pet.pose(attributes.activityType, alternate: state.patted == true) else { return nil }
+        return SharedPetStore.image("live_" + file)
     }
 }

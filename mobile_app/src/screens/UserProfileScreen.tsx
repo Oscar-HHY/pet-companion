@@ -9,6 +9,7 @@ import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { colors } from '../theme/colors';
 import { activeDueRecords, daysUntil } from '../utils/deworming';
+import { currentVaccinations } from '../utils/vaccinations';
 import { supabase } from '../services/supabaseClient';
 import {
   uploadAvatar, recordProfileVisit, getProfileVisitors,
@@ -498,7 +499,7 @@ export default function UserProfileScreen() {
       // sorted overdue → due today → upcoming.
       const now = Date.now();
       const horizonMs = 14 * 24 * 60 * 60 * 1000;
-      const upcoming = vaccs
+      const upcoming = currentVaccinations(vaccs)
         .filter((v) => {
           if (!v.next_due_date) return false;
           const due = new Date(v.next_due_date).getTime();

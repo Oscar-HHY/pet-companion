@@ -6,5 +6,6 @@ import SwiftUI
 struct CompanionLiveActivityBundle: WidgetBundle {
     var body: some Widget {
         CompanionLiveActivity()
+        PetWidget()
     }
 }

@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
   if (!caller) return json({ error: 'unauthorized' }, 401);
   const { userId } = caller;
 
-  let body: { imageBase64?: string; petBreed?: string; petFeatures?: string };
+  let body: { pose?: unknown; imageBase64?: string; petBreed?: string; petFeatures?: string };
   try {
     body = await req.json();
   } catch {
@@ -59,7 +59,17 @@ Deno.serve(async (req) => {
     ? imageBase64
     : `data:image/jpeg;base64,${imageBase64}`;
 
-  const prompt = `A cute 2D pixel art avatar of a ${petBreed}, with features: ${petFeatures}. STRICTLY base the animal type, fur color, and markings on the provided reference image. Retro game style, flat solid background. ANIMAL ONLY, STRICTLY NO HUMANS, NO ANIME GIRLS.`;
+  const poses = {
+    walk: 'Walking happily with a leash collar, side view.',
+    bath: 'Sitting in a small tub with bubbles.',
+    play: 'Jumping to catch a ball.',
+  };
+  const pose = body.pose;
+  const direction = pose === 'walk' || pose === 'bath' || pose === 'play'
+    ? ' ' + poses[pose] + ' Full body, centred, same proportions and style, plain pastel background, thick clean pixel outlines.'
+    : '';
+
+  const prompt = `A cute 2D pixel art avatar of a ${petBreed}, with features: ${petFeatures}. STRICTLY base the animal type, fur color, and markings on the provided reference image. Retro game style, flat solid background.${direction} ANIMAL ONLY, STRICTLY NO HUMANS, NO ANIME GIRLS.`;
 
   try {
     if (await usedInLast24h(userId, 'pixel') >= DAILY_LIMIT) {

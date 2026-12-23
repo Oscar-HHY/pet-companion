@@ -1,16 +1,40 @@
 import Foundation
 import ActivityKit
 import UIKit
+import WidgetKit
 
 @objc(CompanionActivityModule)
 class CompanionActivityModule: NSObject {
 
-    private var currentActivityBox: Any?
+    private let storeQueue = DispatchQueue(label: "com.beichen.petcompanion.store")
 
-    @available(iOS 16.2, *)
-    private var currentActivity: Activity<CompanionAttributes>? {
-        get { currentActivityBox as? Activity<CompanionAttributes> }
-        set { currentActivityBox = newValue }
+    @objc func syncPet(_ payloadJson: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        storeQueue.async {
+            do {
+                if try SharedPetStore.sync(payloadJson) { WidgetCenter.shared.reloadAllTimelines() }
+                resolve(nil)
+            } catch { reject("SYNC_FAILED", error.localizedDescription, error) }
+        }
+    }
+
+    @objc func clearPet(_ resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        storeQueue.async {
+            do {
+                if let dir = SharedPetStore.directory, FileManager.default.fileExists(atPath: dir.path) {
+                    try FileManager.default.removeItem(at: dir)
+                }
+                UserDefaults(suiteName: "group.com.beichen.petcompanion")?.removeObject(forKey: "patUntil")
+                WidgetCenter.shared.reloadAllTimelines()
+                Task {
+                    if #available(iOS 16.2, *) {
+                        for activity in Activity<CompanionAttributes>.activities {
+                            await activity.end(nil, dismissalPolicy: .immediate)
+                        }
+                    }
+                    resolve(nil)
+                }
+            } catch { reject("CLEAR_FAILED", error.localizedDescription, error) }
+        }
     }
 
     @objc func startActivity(
@@ -35,17 +59,18 @@ class CompanionActivityModule: NSObject {
         let pixelAvatarPath = payload["pixelAvatarUrl"] as? String ?? ""
         print("[LAModule] startActivity petName=\(petName) type=\(activityType) avatarPath=\(pixelAvatarPath)")
 
-        if let existing = currentActivity {
+        for existing in Activity<CompanionAttributes>.activities {
             Task { await existing.end(nil, dismissalPolicy: .immediate) }
         }
 
-        let compressedBase64 = pixelAvatarPath.isEmpty ? nil : compressLocalFile(path: pixelAvatarPath)
+        let poseFile = SharedPetStore.read().pets.first?.pose(activityType).map { "live_" + $0 }
+        let compressedBase64 = poseFile != nil || pixelAvatarPath.isEmpty ? nil : compressLocalFile(path: pixelAvatarPath)
         print("[LAModule] compressedBase64 is \(compressedBase64 == nil ? "nil" : "\(compressedBase64!.count) chars")")
 
         let attributes = CompanionAttributes(petName: petName, activityType: activityType)
         let initialState = CompanionAttributes.ContentState(
             startTime: Date(),
-            petAvatarBase64: compressedBase64
+            petAvatarBase64: compressedBase64, poseFile: poseFile
         )
 
         do {
@@ -54,30 +79,9 @@ class CompanionActivityModule: NSObject {
                 content: .init(state: initialState, staleDate: nil),
                 pushType: nil
             )
-            currentActivity = activity
             resolve(["activityId": activity.id])
         } catch {
             reject("START_FAILED", "Failed to start: \(error.localizedDescription)", error)
-        }
-    }
-
-    @objc func updateActivity(
-        _ resolve: @escaping RCTPromiseResolveBlock,
-        reject: @escaping RCTPromiseRejectBlock
-    ) {
-        guard #available(iOS 16.2, *) else {
-            reject("UNSUPPORTED", "Live Activities require iOS 16.2+", nil); return
-        }
-        guard let activity = currentActivity else {
-            reject("NO_ACTIVITY", "No active Live Activity found", nil); return
-        }
-        Task {
-            let s = CompanionAttributes.ContentState(
-                startTime: Date(),
-                petAvatarBase64: activity.content.state.petAvatarBase64
-            )
-            await activity.update(.init(state: s, staleDate: nil))
-            resolve(["updated": true])
         }
     }
 
@@ -88,13 +92,10 @@ class CompanionActivityModule: NSObject {
         guard #available(iOS 16.2, *) else {
             reject("UNSUPPORTED", "Live Activities require iOS 16.2+", nil); return
         }
-        guard let activity = currentActivity else {
-            resolve(["stopped": false, "reason": "no_active_activity"]); return
-        }
+        let activities = Activity<CompanionAttributes>.activities
         Task {
-            await activity.end(nil, dismissalPolicy: .immediate)
-            self.currentActivity = nil
-            resolve(["stopped": true])
+            for activity in activities { await activity.end(nil, dismissalPolicy: .immediate) }
+            resolve(["stopped": !activities.isEmpty])
         }
     }
 

@@ -9,7 +9,12 @@ RCT_EXTERN_METHOD(
 )
                                                           
 RCT_EXTERN_METHOD(
-  updateActivity:(RCTPromiseResolveBlock)resolve
+  syncPet:(NSString *)payloadJson
+  resolve:(RCTPromiseResolveBlock)resolve
+  reject:(RCTPromiseRejectBlock)reject
+)
+RCT_EXTERN_METHOD(
+  clearPet:(RCTPromiseResolveBlock)resolve
   reject:(RCTPromiseRejectBlock)reject
 )
  

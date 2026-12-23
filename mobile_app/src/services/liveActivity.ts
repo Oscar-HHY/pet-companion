@@ -12,7 +12,6 @@ interface CompanionActivityModuleType {
   // 所有参数打包为 JSON 字符串 → 1 个 string 参数 + Promise
   // 彻底绕过 TurboModule interop 对参数数量的限制
   startActivity(payloadJson: string): Promise<Record<string, unknown>>;
-  updateActivity(): Promise<Record<string, unknown>>;
   stopActivity(): Promise<Record<string, unknown>>;
 }
 
@@ -71,17 +70,6 @@ export async function startActivity(
       pixelAvatarUrl: pixelAvatarUrl || '',
     });
     const data = await status.module.startActivity(payload);
-    return { success: true, data };
-  } catch (e: any) {
-    return { success: false, error: e?.message ?? String(e) };
-  }
-}
-
-export async function updateActivity(): Promise<LiveActivityResult> {
-  const status = getModuleStatus();
-  if (!status.ok) return { success: false, error: status.reason };
-  try {
-    const data = await status.module.updateActivity();
     return { success: true, data };
   } catch (e: any) {
     return { success: false, error: e?.message ?? String(e) };

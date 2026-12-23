@@ -3,6 +3,10 @@
 // screen + entry in notification center.
 
 import * as Notifications from 'expo-notifications';
+import * as FileSystem from 'expo-file-system/legacy';
+import { supabase } from './supabaseClient';
+import { loadAvatarMap } from './companionAvatars';
+import { getPetProfile } from './PetDatabaseService';
 import { Platform } from 'react-native';
 import { reminderTime } from '../utils/deworming';
 
@@ -73,20 +77,35 @@ async function scheduleDueReminder(nextDueDate: string, title: string, body: str
   const fireAt = reminderTime(nextDueDate);
   if (fireAt.getTime() <= Date.now() + (kind === 'vaccination' ? 60_000 : 0)) return null; // past or imminent — skip
 
+  // Expo's iOS bridge reads uri, while its TypeScript attachment type requires url.
+  const attachment = (uri: string) => ({ identifier: 'pet', uri, url: uri, type: null });
+  const schedule = (picture?: string) => Notifications.scheduleNotificationAsync({
+    content: {
+      title, body, sound: Platform.OS === 'ios' ? 'default' : undefined,
+      data: { kind, nextDueDate },
+      attachments: picture ? [attachment(picture)] : undefined,
+    },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: fireAt },
+  });
+  if (Platform.OS === 'ios' && FileSystem.cacheDirectory) {
+    const copy = FileSystem.cacheDirectory + `reminder_${Date.now()}_${Math.random().toString(36).slice(2)}.jpg`;
+    try {
+      const id = (await supabase.auth.getSession()).data.session?.user.id;
+      if (id) {
+        const local = Object.values(await loadAvatarMap(id)).find(Boolean);
+        const profile = local ? null : await getPetProfile(id);
+        const source = local || profile?.pixel_avatar_url || profile?.photo_url;
+        if (source) {
+          if (source.startsWith('file:')) await FileSystem.copyAsync({ from: source, to: copy });
+          else if ((await FileSystem.downloadAsync(source, copy)).status !== 200) throw new Error('Unavailable picture');
+          return await schedule(copy);
+        }
+      }
+    } catch { /* Keep the reminder when the picture is unavailable. */ }
+    finally { await FileSystem.deleteAsync(copy, { idempotent: true }).catch(() => {}); }
+  }
   try {
-    const id = await Notifications.scheduleNotificationAsync({
-      content: {
-        title,
-        body,
-        sound: Platform.OS === 'ios' ? 'default' : undefined,
-        data: { kind, nextDueDate },
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: fireAt,
-      },
-    });
-    return id;
+    return await schedule();
   } catch (e) {
     console.warn('[notifications] schedule failed:', (e as Error).message);
     return null;

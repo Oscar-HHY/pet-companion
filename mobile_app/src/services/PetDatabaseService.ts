@@ -1,5 +1,6 @@
 import { supabase, supabaseUrl } from './supabaseClient';
 import * as FileSystem from 'expo-file-system/legacy';
+import { syncPetWidget } from './petWidget';
 
 // ═══════════════════════════════════════════
 // Interfaces (field names match DB columns)
@@ -86,6 +87,7 @@ export async function savePetProfile(
     .select()
     .single();
   if (error) throw new Error(`保存失败: ${error.message}`);
+  void syncPetWidget();
   return data as PetProfile;
 }
 
@@ -318,6 +320,7 @@ export async function addVaccination(
     .select()
     .single();
   if (error) throw new Error(`保存疫苗记录失败: ${error.message}`);
+  void syncPetWidget();
   return data as Vaccination;
 }
 
@@ -1006,6 +1009,7 @@ export async function deleteMedicalRecord(id: string): Promise<void> {
 export async function deleteVaccination(id: string): Promise<void> {
   const { error } = await supabase.from('vaccinations').delete().eq('id', id);
   if (error) throw new Error(`删除疫苗记录失败: ${error.message}`);
+  void syncPetWidget();
 }
 
 export async function deleteWeightRecord(id: string): Promise<void> {
@@ -1341,6 +1345,7 @@ export async function addDeworming(userId: string, record: Pick<Deworming, 'dewo
   const { data, error } = await supabase.from('dewormings')
     .insert({ ...record, user_id: userId, next_due_date: record.next_due_date || null }).select().single();
   if (error) throw error;
+  void syncPetWidget();
   return data as Deworming;
 }
 
@@ -1360,4 +1365,5 @@ export async function setDewormingReminderId(id: string, reminderId: string | nu
 export async function deleteDeworming(id: string) {
   const { error } = await supabase.from('dewormings').delete().eq('id', id);
   if (error) throw error;
+  void syncPetWidget();
 }

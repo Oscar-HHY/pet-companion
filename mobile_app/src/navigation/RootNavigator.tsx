@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, AppState, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Session } from '@supabase/supabase-js';
@@ -17,6 +17,7 @@ import SettingsScreen from '../screens/SettingsScreen';
 import AboutScreen from '../screens/AboutScreen';
 import PetAssistantScreen from '../screens/PetAssistantScreen';
 import { supabase } from '../services/supabaseClient';
+import { clearPetWidget, syncPetWidget } from '../services/petWidget';
 import { colors } from '../theme/colors';
 import EulaGate from '../components/EulaGate';
 
@@ -58,11 +59,22 @@ export default function RootNavigator() {
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => {
+      if (_event === 'SIGNED_OUT') clearPetWidget();
       setSession(s);
     });
 
     return () => subscription.unsubscribe();
   }, []);
+
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (!userId) return;
+    void syncPetWidget();
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'active') void syncPetWidget();
+    });
+    return () => listener.remove();
+  }, [userId]);
 
   if (loading) {
     return (

@@ -12,6 +12,7 @@ import { EdgeFunctionError } from '../services/invokeFunction';
 import { generatePixelPet } from '../services/SeedreamAPI';
 import { updatePixelAvatarUrl } from '../services/PetDatabaseService';
 import { supabase } from '../services/supabaseClient';
+import { syncPetWidget } from '../services/petWidget';
 import { colors } from '../theme/colors';
 import { useSettings } from '../context/SettingsContext';
 import { useT } from '../i18n';
@@ -83,7 +84,7 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
     if (!sourcePhoto || !userId) return;
     setGenerating(true);
     try {
-      const result = await generatePixelPet(sourcePhoto);
+      const result = await generatePixelPet(sourcePhoto, selectedType);
 
       if (currentUser.current !== userId) return;
       const newMap = await saveAvatar(userId, selectedType, result.imageUrl);
@@ -93,6 +94,7 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
       // 同时更新 Supabase（兼容旧逻辑）
       await updatePixelAvatarUrl(userId, result.imageUrl).catch(() => {});
 
+      void syncPetWidget();
       Alert.alert(
         t('widget_manager_generate_success'),
         t('widget_manager_generate_body').replace('{label}', t(`companion_${selectedType}`)),
@@ -134,6 +136,7 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
           if (!userId || currentUser.current !== userId) return;
           try {
             const map = await deleteAvatar(userId, selectedType);
+            void syncPetWidget();
             if (currentUser.current === userId) setAvatarMap(map);
           } catch {
             if (currentUser.current === userId) Alert.alert(t('widget_retry'));
@@ -159,6 +162,10 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
         <Text style={[styles.subtitle, { color: themeSecondaryText }]}>
           {t('widget_manager_subtitle')}
         </Text>
+
+        <View style={{ backgroundColor: themeCardBg, padding: 14, borderRadius: 12, marginBottom: 16 }}>
+          <Text style={{ color: themeTextColor }}>{t('widget_add_home')}</Text>
+        </View>
 
         {/* ── 活动类型选择器（三个卡片） ── */}
         <View style={styles.slotRow}>

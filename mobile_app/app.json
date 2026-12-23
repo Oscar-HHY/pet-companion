@@ -2,7 +2,7 @@
   "expo": {
     "name": "萌宠无忧",
     "slug": "petcompanion",
-    "version": "1.1.1",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -12,6 +12,9 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.com.beichen.petcompanion"]
+      },
       "supportsTablet": false,
       "bundleIdentifier": "com.beichen.petcompanion",
       "config": {

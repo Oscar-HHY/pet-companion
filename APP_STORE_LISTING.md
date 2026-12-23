@@ -52,7 +52,10 @@ You'll fill in **two language versions**: Simplified Chinese (zh-Hans, **Primary
 — 主要功能 —
 
 • AI 像素头像
-上传一张照片，把你的宠物变成可爱的 2D 像素小伙伴。可以用作 App 内头像和灵动陪伴舱（Live Activity）头像。
+上传一张照片，把你的宠物变成可爱的 2D 像素小伙伴。它会出现在 App 内、灵动岛，以及主屏幕和锁屏小组件上。
+
+• 桌面小组件
+把像素宠物放在主屏幕或锁屏，它会随时间换姿势，还能提醒你下一次疫苗或驱虫。iOS 17 及以上点一下就能摸摸它。
 
 • 健康记录
 记录症状问卷、就医历史、疫苗接种、驱虫、体重变化。下一次疫苗或驱虫到期当天上午 9 点，萌宠无忧会通过 iOS 本地通知像“提醒事项”一样在锁屏上提醒你。
@@ -137,7 +140,10 @@ Whether you've just brought home a new puppy or you've been a cat parent for yea
 — FEATURES —
 
 • AI Pixel Avatar
-Upload a photo and turn your pet into an adorable 2D pixel-art companion. Use it as your in-app avatar and on your Lock Screen Live Activity.
+Upload a photo and turn your pet into an adorable 2D pixel-art companion. See it in the app, on the Dynamic Island, and in Home Screen and Lock Screen widgets.
+
+• Widgets
+Keep your pixel pet on your Home Screen or Lock Screen. It changes pose through the day, and the medium widget shows the next vaccination or deworming. Tap to pat it on iOS 17 or later.
 
 • Health Tracker
 Log symptoms, medical visits, vaccinations, deworming, and weight over time. Pet Companion sends you a local reminder at 9 AM when the next vaccination or deworming is due — like an iOS Reminder, right on your Lock Screen.
@@ -194,24 +200,30 @@ Leave blank for v1, or point at your main GitHub repo or a landing page if you h
 
 ---
 
-## What's New — v1.1.1
+## What's New — v1.2.0
+
+(1.1.1 was never uploaded; 1.2.0 contains everything from it.)
 
 ```
-• 新增驱虫提醒：记录体内 / 体外驱虫，选择 1、2、3 个月后或自定义日期，到期当天上午 9 点提醒你
+• 全新桌面与锁屏小组件：你家宠物的像素形象住进主屏幕，随时间换姿势，还会显示下一次疫苗 / 驱虫；点一下就能摸摸它（iOS 17 及以上）
+• 灵动岛升级：形象更清晰，也可以摸摸宠物（iOS 17 及以上）
+• 散步、洗澡、陪玩会生成不同姿势的像素形象
+• 新增驱虫提醒：选择 1、2、3 个月后或自定义日期，到期当天上午 9 点提醒你
 • AI 宠物助手现在也能回答驱虫相关问题
 • 修复记忆殿堂的照片和视频日后可能无法打开的问题
 • 修复社区「抱抱」「纸巾」和通知已读状态没有保存的问题
-• 联系方式改为仅自己可见
-• 其他稳定性改进
+• 联系方式改为仅自己可见，以及其他稳定性改进
 ```
 
 ```
-• New deworming reminders: log internal/external treatments, pick 1, 2 or 3 months or your own date, and get a reminder at 9 AM on the due date
+• New Home Screen and Lock Screen widgets: your pixel pet lives on your iPhone, changes pose through the day, and shows the next vaccination or deworming. Tap to pat it (iOS 17 or later)
+• Better Dynamic Island: a sharper pet you can also pat (iOS 17 or later)
+• Walk, bath and play now generate different pixel poses
+• New deworming reminders: pick 1, 2 or 3 months or your own date, and get a reminder at 9 AM on the due date
 • The AI Pet Assistant can now answer deworming questions
 • Fixed Memory Palace photos and videos that could stop opening in the future
 • Fixed hugs, tissues and read notifications not being saved
-• Your contact info is now visible only to you
-• Other stability improvements
+• Your contact info is now visible only to you, plus other stability improvements
 ```
 
 ---

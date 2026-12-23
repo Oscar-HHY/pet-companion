@@ -564,6 +564,7 @@ const dict: Record<string, Record<Language, string>> = {
 
   // ── Widget / Pixel Avatar Manager ──
   widget_manager_title: { zh: '灵动岛形象管理', en: 'Dynamic Island Avatar Manager' },
+  widget_add_home: { zh: '长按主屏幕 → 点按「+」→ 搜索「萌宠无忧」并添加小组件。', en: 'Touch and hold the Home Screen → tap + → search for 萌宠无忧 and add the widget.' },
   widget_manager_subtitle: { zh: '为每种陪伴模式设置专属的 2D 像素形象', en: 'Set a unique 2D pixel avatar for each companion mode' },
   widget_manager_progress: { zh: '已配置 {n}/3 种模式', en: '{n}/3 modes configured' },
   widget_manager_preview_label: { zh: '{label}模式 · 像素形象预览', en: '{label} mode · Pixel avatar preview' },

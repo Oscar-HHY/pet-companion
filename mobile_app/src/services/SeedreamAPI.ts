@@ -11,6 +11,7 @@ export interface GeneratePixelPetResult {
  */
 export async function generatePixelPet(
   imageUri: string,
+  pose: import('./liveActivity').ActivityType,
   petBreed: string = 'pet',
   petFeatures: string = 'cute and fluffy',
 ): Promise<GeneratePixelPetResult> {
@@ -18,7 +19,7 @@ export async function generatePixelPet(
     encoding: 'base64',
   });
 
-  const data = await invoke<GeneratePixelPetResult>('generate-pixel-pet', { imageBase64, petBreed, petFeatures });
+  const data = await invoke<GeneratePixelPetResult>('generate-pixel-pet', { imageBase64, petBreed, petFeatures, pose });
   if (!data?.imageUrl) {
     throw new Error('API 返回数据格式异常：未找到生成的图片 URL');
   }

@@ -31,9 +31,28 @@ function formatTime(isoStr: string): string {
 }
 
 export default function PetProfileScreen() {
-  const navigation = useNavigation();
   const route = useRoute();
   const targetUserId = (route.params as any)?.targetUserId as string | undefined;
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const profileUserId = targetUserId || currentUserId;
+  const isOwnPet = !targetUserId || targetUserId === currentUserId;
+
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_, session) => {
+      setCurrentUserId(session?.user.id ?? null);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  return <PetProfileContent key={profileUserId} {...{ profileUserId, currentUserId, isOwnPet }} />;
+}
+
+function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
+  profileUserId: string | null;
+  currentUserId: string | null;
+  isOwnPet: boolean;
+}) {
+  const navigation = useNavigation();
   const { themeBackground, isDark, themeTextColor, themeSecondaryText, themeCardBg } = useSettings();
   const t = useT();
 
@@ -52,17 +71,6 @@ export default function PetProfileScreen() {
   }
 
   const [refreshing, setRefreshing] = useState(false);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const profileUserId = targetUserId || currentUserId;
-  const isOwnPet = !targetUserId || targetUserId === currentUserId;
-
-  useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_, session) => {
-      setCurrentUserId(session?.user.id ?? null);
-    });
-    return () => data.subscription.unsubscribe();
-  }, []);
-
   const handleGoBack = () => {
     if (navigation.canGoBack()) navigation.goBack();
     else (navigation as any).navigate('Community');
@@ -90,10 +98,15 @@ export default function PetProfileScreen() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [avatarMap, setAvatarMap] = useState<Record<string, string | null>>({});
 
+  const [profileState, setProfileState] = useState<'loading' | 'loaded' | 'empty' | 'failed'>('loading');
+  const requestId = React.useRef(0);
   const loadProfile = useCallback(async () => {
     if (!profileUserId) return;
+    const id = ++requestId.current;
+    setProfileState(state => state === 'loaded' ? state : 'loading');
     try {
       const profile = await getPetProfile(profileUserId);
+      if (id !== requestId.current) return;
       if (profile) {
         setPetName(profile.name || '');
         setPetBreed(profile.breed || '');
@@ -104,9 +117,12 @@ export default function PetProfileScreen() {
         setPetStatus((profile.status as PetStatus) || 'idle');
       } else {
         setPetName(''); setPetBreed(''); setPetAge(''); setPetBio('');
-        setOriginalPhoto(null); setPetStatus('idle');
+        setOriginalPhoto(null); setPixelAvatarUrl(null); setPetStatus('idle');
       }
+      setProfileState(profile ? 'loaded' : 'empty');
     } catch (e: any) {
+      if (id !== requestId.current) return;
+      setProfileState(state => state === 'loaded' ? state : 'failed');
       console.warn('[PetProfile]', e.message);
     }
   }, [profileUserId]);
@@ -121,7 +137,7 @@ export default function PetProfileScreen() {
     }
   }, [profileUserId]);
 
-  useEffect(() => { loadProfile(); loadActivities(); }, [loadProfile, loadActivities]);
+  useEffect(() => { loadActivities(); }, [loadActivities]);
 
   // 从 WidgetAssetGenerator 返回时刷新 profile + 像素图映射
   useFocusEffect(useCallback(() => {
@@ -132,7 +148,7 @@ export default function PetProfileScreen() {
     if (currentUserId) loadAvatarMap(currentUserId).then(map => {
       if (active) setAvatarMap(map);
     });
-    return () => { active = false; };
+    return () => { active = false; requestId.current++; };
   }, [loadProfile, currentUserId]));
 
   // pixel_avatar_url 是 OpenAI 临时 URL（1小时过期）
@@ -187,6 +203,7 @@ export default function PetProfileScreen() {
   const handleSave = async () => {
     if (!draftName.trim()) { Alert.alert(t('tip'), t('pet_name_required')); return; }
     const name = draftName.trim(), breed = draftBreed.trim(), age = draftAge.trim(), bio = draftBio.trim();
+    setProfileState('loaded');
     setPetName(name); setPetBreed(breed); setPetAge(age); setPetBio(bio); setIsEditing(false);
     if (!currentUserId) return;
     try {
@@ -298,7 +315,22 @@ export default function PetProfileScreen() {
     );
   };
 
-  const hasProfile = !!petName;
+  if (profileState === 'loading' || profileState === 'failed') {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: themeBackground }]}>
+        <View style={styles.emptyContainer}>
+          {profileState === 'loading' ? <ActivityIndicator color={colors.primary} /> : (
+            <TouchableOpacity accessibilityRole="button" onPress={loadProfile} style={styles.createButton}>
+              <MaterialIcons name="refresh" size={20} color="#fff" />
+              <Text style={[styles.createButtonText, { flexShrink: 1 }]}>{t('memory_load_failed')}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const hasProfile = profileState === 'loaded';
 
   const statusModal = (
     <Modal visible={isStatusModalVisible} transparent animationType="slide" onRequestClose={() => setIsStatusModalVisible(false)}>
