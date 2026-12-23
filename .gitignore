@@ -17,6 +17,8 @@
 .env.*.local
 mobile_app/.env
 mobile_app/.env.*
+# Template with placeholders only — keep it tracked
+!mobile_app/.env.example
 mobile_app/ios/.xcode.env.local
 
 # Database dumps with real user data

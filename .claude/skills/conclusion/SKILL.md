@@ -57,9 +57,27 @@ You are the session's bookkeeper. When invoked, regenerate `HANDOFF.md` at the r
 - Re-explanations of how Supabase/RN/Expo work
 - Promises about future cleanups not yet planned
 
+## Ignore check (检查忽略项)
+
+Before committing, check `.gitignore` in both directions:
+
+1. `git status --short` — every untracked file is either part of this work (stage it) or should be ignored (add a rule). Build output, local databases, logs, keys, `.env*`, user-data dumps and `*.secrets.local.md` must never be staged. Leave the user's own loose files alone and mention them.
+2. `git status --short --ignored` — nothing the project needs (source, migrations, Swift files, assets) is ignored by accident.
+3. `git ls-files -ci --exclude-standard` — tracked files that match an ignore rule. Report them; don't untrack without asking.
+4. Scan the staged diff for secrets (API keys, JWTs, passwords, reviewer credentials). The GitHub repo is public.
+
+## Commit automatically
+
+After the code health check, the ignore check and `HANDOFF.md`, commit locally without asking:
+
+- Stage files by name, never `git add -A`. Split unrelated work into separate commits.
+- Don't commit if tsc / deno check / the iOS build fails; report it instead.
+- Pushing is separate: ask the user before every `git push`.
+
 ## Final step
 
-After saving `HANDOFF.md`, tell the user in 2-3 sentences:
+After saving `HANDOFF.md` and committing, tell the user in 2-3 sentences:
 - What date/session-number was written
 - What's the single most important thing for next session to know
 - Any new memory entries created
+- The ignore-check result and the commits made (and that they are not pushed yet)
