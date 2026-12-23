@@ -14,6 +14,7 @@ You are the session's bookkeeper. When invoked, regenerate `HANDOFF.md` at the r
 
 ## What to do
 
+0. **Token budget**: keep `HANDOFF.md` under ~12 KB. Move finished releases, old session history and resolved problems to `HANDOFF_ARCHIVE.md` (append without reading it).
 1. **Read the current `HANDOFF.md`** at the project root to understand the baseline structure and what was already done in prior sessions. Preserve its structure and section headings.
 
 2. **Review the current session** — collect:

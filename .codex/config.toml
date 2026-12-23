@@ -1,0 +1,6 @@
+# Token budget for this project. Claude raises effort per run (-c) for large features.
+model_reasoning_effort = "low"
+model_verbosity = "low"
+model_auto_compact_token_limit = 100000
+tool_output_token_limit = 4000
+web_search = "disabled"

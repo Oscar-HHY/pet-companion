@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "autoCompactEnabled": true,
+  "autoCompactWindow": 150000,
+  "idleCompaction": true,
+  "bashOutputMaxChars": 12000,
+  "env": {
+    "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "100000",
+    "MAX_MCP_OUTPUT_TOKENS": "10000"
+  },
+  "skillOverrides": {
+    "backend-engineer": "user-invocable-only",
+    "frontend-engineer": "user-invocable-only",
+    "database-architect": "user-invocable-only",
+    "devops-engineer": "user-invocable-only",
+    "qiuzhi-skill-creator": "user-invocable-only"
+  }
+}
