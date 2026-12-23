@@ -10,13 +10,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { supabase } from '../services/supabaseClient';
 import {
-  getPetProfile,
+  getPetProfile, Deworming, getDewormings,
   addHealthQuestionnaire, getHealthQuestionnaires, deleteHealthQuestionnaire, HealthQuestionnaire,
   addMedicalRecord, updateMedicalRecord, getMedicalRecords, deleteMedicalRecord, MedicalRecord,
   addVaccination, getVaccinations, deleteVaccination, setVaccinationReminderId, Vaccination,
   addWeightRecord, getWeightRecords, deleteWeightRecord, WeightRecord,
   uploadMedicalReportImage, getMedicalReportImageUrl, deleteMedicalReportImages,
 } from '../services/PetDatabaseService';
+import DewormingSection from '../components/DewormingSection';
 import { extractMedicalReport, AssistantError } from '../services/PetAssistantService';
 import { scheduleVaccinationReminder, cancelReminder, scheduleTestReminder } from '../services/notifications';
 import { useSettings } from '../context/SettingsContext';
@@ -59,6 +60,7 @@ export default function HealthScreen() {
   const [healthList, setHealthList] = useState<HealthQuestionnaire[]>([]);
   const [medicalList, setMedicalList] = useState<MedicalRecord[]>([]);
   const [vaccineList, setVaccineList] = useState<Vaccination[]>([]);
+  const [dewormings, setDewormings] = useState<Deworming[]>([]);
   const [weightList, setWeightList] = useState<WeightRecord[]>([]);
   const [healthModalVisible, setHealthModalVisible] = useState(false);
   const [medicalModalVisible, setMedicalModalVisible] = useState(false);
@@ -95,9 +97,12 @@ export default function HealthScreen() {
   const loadAll = useCallback(async () => {
     if (!userId) return;
     try {
-      const [profile, h, m, v, w] = await Promise.all([getPetProfile(userId), getHealthQuestionnaires(userId), getMedicalRecords(userId), getVaccinations(userId), getWeightRecords(userId)]);
+      const [profile, h, m, v, w, d] = await Promise.all([getPetProfile(userId), getHealthQuestionnaires(userId), getMedicalRecords(userId), getVaccinations(userId), getWeightRecords(userId),
+        getDewormings(userId).catch(error => { console.warn('[Health] dewormings', error.message); return null; }),
+      ]);
       if (profile) setPetName(profile.name || '');
       setHealthList(h); setMedicalList(m); setVaccineList(v); setWeightList(w);
+      if (d) setDewormings(d);
     } catch (e: any) { console.warn('[Health]', e.message); }
   }, [userId]);
 
@@ -417,7 +422,11 @@ export default function HealthScreen() {
           )}
         </View>
 
-        {/* 4. Weight */}
+        <DewormingSection userId={userId} petName={petName} records={dewormings} refresh={loadAll} confirmDelete={confirmDelete}
+          formatDateInput={formatDateInput} styles={styles} expanded={expandedSections.deworming}
+          header={open => <SectionHeader title={t('dew_title')} icon="pest-control" sectionKey="deworming" onAdd={open} />} />
+
+        {/* Weight */}
         <View style={[styles.sectionCard, { backgroundColor: themeCardBg }]}>
           <SectionHeader title={t('health_weight')} icon="trending-up" sectionKey="weight" onAdd={openWeightModal} />
           {expandedSections.weight && (
@@ -555,7 +564,7 @@ function EmptyCard({ icon, text, btnText, onPress }: { icon: string; text: strin
   );
 }
 
-const styles = StyleSheet.create({
+export const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
   headerTitle: { fontSize: 28, fontWeight: '800' },

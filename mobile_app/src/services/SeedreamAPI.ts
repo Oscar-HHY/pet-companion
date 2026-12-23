@@ -1,5 +1,5 @@
 import * as FileSystem from 'expo-file-system/legacy';
-import { supabase } from './supabaseClient';
+import { invoke } from './invokeFunction';
 
 export interface GeneratePixelPetResult {
   imageUrl: string;
@@ -18,14 +18,7 @@ export async function generatePixelPet(
     encoding: 'base64',
   });
 
-  const { data, error } = await supabase.functions.invoke('generate-pixel-pet', {
-    body: { imageBase64, petBreed, petFeatures },
-  });
-
-  if (error) {
-    const serverMsg = (data as any)?.error;
-    throw new Error(serverMsg || error.message || '生成失败');
-  }
+  const data = await invoke<GeneratePixelPetResult>('generate-pixel-pet', { imageBase64, petBreed, petFeatures });
   if (!data?.imageUrl) {
     throw new Error('API 返回数据格式异常：未找到生成的图片 URL');
   }

@@ -13,7 +13,7 @@ This Privacy Policy explains what information Pet Companion ("the App", "we") co
 - **Account**: email address and password (password is stored only as a one-way hash by our authentication provider).
 - **Profile**: nickname, profile picture (avatar), optional contact information, optional public email, automatically generated public handle (e.g. `pet_abc12345`).
 - **Pet information**: pet name, species/breed, photo, status (idle / eating / sleeping etc.).
-- **Health records you choose to enter**: symptom questionnaires, medical visit notes (clinic, visit date, diagnosis, treatment, medications, notes), photos of medical reports / lab sheets you choose to upload and the text read from them, vaccination records (vaccine name, date, dose number, next-due date), weight records.
+- **Health records you choose to enter**: symptom questionnaires, medical visit notes (clinic, visit date, diagnosis, treatment, medications, notes), photos of medical reports / lab sheets you choose to upload and the text read from them, vaccination records (vaccine name, date, dose number, next-due date), deworming records (type, date, next-due date), weight records.
 - **AI Pet Assistant**: the questions you ask the assistant and its answers (chat history), and a count of how many AI requests you made (for daily usage limits).
 - **Companion activity logs**: when you start/stop a walk, bath, or playtime session — including duration in seconds.
 - **Memory content**: diaries, photos, videos, and voice recordings ("memory echos") you upload.
@@ -25,7 +25,7 @@ This Privacy Policy explains what information Pet Companion ("the App", "we") co
 - **Visit history**: when another logged-in user views your public profile, we record their user ID and timestamp so the "recent visitors" feature works.
 - **Read state**: whether each chat message has been read.
 - **Device permission state**: whether you granted Notifications and Photo Library permission (the actual photos remain on your device unless you choose to upload one).
-- **Scheduled local notifications**: vaccination reminders are stored on your device via iOS's local notification system. They never leave your device.
+- **Scheduled local notifications**: vaccination and deworming reminders are stored on your device via iOS's local notification system. They never leave your device.
 
 ### 1.3 Information we do **not** collect
 - No location data
@@ -44,7 +44,7 @@ We use the information above only to:
 - Deliver messages, friend requests, and notifications between you and other users you have explicitly connected with
 - Generate a 2D pixel-art avatar for your pet (see Section 4 — third-party AI processing)
 - Read medical report photos you upload to pre-fill a medical record, and answer your questions in the AI Pet Assistant (see Section 4 — third-party AI processing; only after you agree in the App)
-- Send local reminders for vaccinations you scheduled
+- Send local reminders for vaccinations and deworming you scheduled
 - Moderate content reported by users (review and act on community reports)
 - Comply with legal obligations (e.g., responding to lawful requests)
 
@@ -55,7 +55,7 @@ We do not sell your personal information. We do not use it for advertising.
 ## 3. How information is shared with other users
 
 - Other users can see: your **nickname**, **avatar**, **public handle**, your **public posts and comments**, and any **chat messages** you send them directly.
-- Other users **cannot** see: your email, password, contact information you've kept private, your health records, your pet's medical or vaccination history, your memory diaries, or your reports.
+- Other users **cannot** see: your email, password, contact information you've kept private, your health records, your pet's medical, vaccination or deworming history, your memory diaries, or your reports.
 - Your "optional email" field is only visible to other users if you choose to fill it in. Leaving it blank keeps it private.
 
 ---
@@ -154,7 +154,7 @@ For any privacy question or request, email **bei.chen725@gmail.com**.
 - **账号**：邮箱与密码（密码仅以单向哈希形式由我们的认证服务存储）。
 - **个人资料**：昵称、头像、可选联系方式、可选公开邮箱、自动生成的公开搜索 ID（如 `pet_abc12345`）。
 - **宠物信息**：宠物名称、品种、照片、当前状态（待机 / 进食 / 睡眠等）。
-- **您自行录入的健康记录**：症状问卷、就医记录（医院、就诊日期、诊断、治疗方案、用药、备注）、您选择上传的病历 / 化验单照片及从中识别出的文字、疫苗记录（疫苗名称、接种日期、剂次、下次到期日）、体重记录。
+- **您自行录入的健康记录**：症状问卷、就医记录（医院、就诊日期、诊断、治疗方案、用药、备注）、您选择上传的病历 / 化验单照片及从中识别出的文字、疫苗记录（疫苗名称、接种日期、剂次、下次到期日）、驱虫记录（类型、日期、下次到期日）、体重记录。
 - **AI 宠物助手**：您向助手提出的问题及其回答（聊天记录），以及您的 AI 请求次数（用于每日用量限制）。
 - **陪伴活动日志**：散步 / 洗澡 / 陪玩的开始 / 结束时间及时长（秒）。
 - **回忆内容**：您上传的日记、照片、视频和语音（"回忆回响"）。
@@ -166,7 +166,7 @@ For any privacy question or request, email **bei.chen725@gmail.com**.
 - **访问记录**：当其他登录用户查看您的公开资料时，我们记录其用户 ID 和时间戳，用于"最近访客"功能。
 - **已读状态**：每条聊天消息是否已读。
 - **设备权限状态**：您是否授予了通知和相册权限（除非您主动上传，否则照片本身始终留在您的设备上）。
-- **本地通知**：疫苗提醒通过 iOS 系统本地通知机制存储在您的设备上，不会离开设备。
+- **本地通知**：疫苗和驱虫提醒通过 iOS 系统本地通知机制存储在您的设备上，不会离开设备。
 
 ### 1.3 我们**不**收集的信息
 - 位置信息
@@ -185,7 +185,7 @@ For any privacy question or request, email **bei.chen725@gmail.com**.
 - 在您主动连接的好友之间传递消息、好友请求与通知
 - 为您的宠物生成 2D 像素头像（详见第 4 节 — 第三方 AI 处理）
 - 识别您上传的病历照片以预填就医记录，并在「AI 宠物助手」中回答您的问题（详见第 4 节 — 第三方 AI 处理；仅在您于 App 内同意后使用）
-- 发送您自己安排的本地疫苗提醒
+- 发送您自己安排的本地疫苗和驱虫提醒
 - 处理用户举报（审核并对被举报内容采取行动）
 - 遵守法律义务（例如响应合法的法律请求）
 
@@ -196,7 +196,7 @@ For any privacy question or request, email **bei.chen725@gmail.com**.
 ## 3. 信息如何与其他用户共享
 
 - 其他用户可以看到：您的**昵称**、**头像**、**公开搜索 ID**、您的**公开帖子和评论**，以及您直接发送给他们的**聊天消息**。
-- 其他用户**无法**看到：您的邮箱、密码、您选择不公开的联系方式、您的健康记录、宠物的医疗或疫苗记录、回忆日记、您提交的举报。
+- 其他用户**无法**看到：您的邮箱、密码、您选择不公开的联系方式、您的健康记录、宠物的医疗、疫苗或驱虫记录、回忆日记、您提交的举报。
 - "可选邮箱"字段只有您主动填写后，其他用户才能看到。留空则保持私密。
 
 ---

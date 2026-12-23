@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSettings } from '../context/SettingsContext';
 import { colors } from '../theme/colors';
+import appConfig from '../../app.json';
 
 export const PRIVACY_POLICY_URL = 'https://oscar-hhy.github.io/pet-companion-privacy/';
 export const EULA_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
@@ -51,7 +52,7 @@ export default function AboutScreen({ navigation }: any) {
         </Text>
 
         <View style={styles.versionBadge}>
-          <Text style={[styles.versionText, { fontSize: 14 * fontSizeMultiplier }]}>v1.0.0</Text>
+          <Text style={[styles.versionText, { fontSize: 14 * fontSizeMultiplier }]}>v{appConfig.expo.version}</Text>
         </View>
 
         <View style={[styles.sloganCard, { backgroundColor: themeCardBg, borderColor: cardBorder }]}>

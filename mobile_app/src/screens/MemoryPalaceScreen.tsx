@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View, Text, TouchableOpacity, TextInput, StyleSheet, Dimensions,
   FlatList, ActivityIndicator, Alert, Animated, Pressable, Image,
@@ -13,7 +13,7 @@ import {
   MemoryDiary, MemoryVideo,
   createDiary, updateDiary, getDiaries, deleteDiary,
   createVideo, updateVideoTitle, getVideos, deleteVideo,
-  uploadMemoryMedia, uploadMemoryImage,
+  uploadMemoryMedia, uploadMemoryImage, signMemoryMedia,
 } from '../services/PetDatabaseService';
 import { colors } from '../theme/colors';
 import { useSettings } from '../context/SettingsContext';
@@ -75,8 +75,40 @@ export default function MemoryPalaceScreen() {
   const [videoUploading, setVideoUploading] = useState(false);
 
   // expo-video
-  const [videoSource, setVideoSource] = useState<string | null>(null);
-  const videoPlayer = useVideoPlayer(videoSource);
+  const mediaValues = useMemo(() => currentVideo ? [currentVideo.video_url] : diaryImages, [currentVideo, diaryImages]);
+  const [attempt, setAttempt] = useState(0);
+  const [resolved, setResolved] = useState<{ values: string[]; attempt: number; urls: Record<string, string | null | undefined> }>();
+  const urls = resolved?.values === mediaValues && resolved.attempt === attempt ? resolved.urls : undefined;
+  const videoSource = currentVideo ? urls?.[currentVideo.video_url] : null;
+  const videoPlayer = useVideoPlayer(videoSource ?? null);
+
+  useEffect(() => {
+    let active = true;
+    if (mediaValues.length) {
+      signMemoryMedia(mediaValues).then(urls => {
+        if (active) setResolved({ values: mediaValues, attempt, urls });
+      }).catch(() => {
+        if (active) setResolved({ values: mediaValues, attempt, urls: {} });
+      });
+    }
+    return () => { active = false; };
+  }, [mediaValues, attempt]);
+
+  const markLoadFailed = (value: string) => {
+    setResolved(prev => prev?.values === mediaValues && prev.attempt === attempt
+      ? { ...prev, urls: { ...prev.urls, [value]: undefined } } : prev);
+  };
+
+  function renderMediaStatus(value: string, color: string) {
+    if (!urls) return <ActivityIndicator />;
+    const unavailable = urls[value] === null;
+    return (
+      <Text style={{ color, padding: 16 }} accessibilityRole={unavailable ? undefined : 'button'}
+        onPress={unavailable ? undefined : () => setAttempt(n => n + 1)}>
+        {t(unavailable ? 'memory_unavailable' : 'memory_load_failed')}
+      </Text>
+    );
+  }
 
   // Sidebar title editing
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -110,7 +142,6 @@ export default function MemoryPalaceScreen() {
 
   const stopMedia = () => {
     try { videoPlayer.pause(); } catch {}
-    setVideoSource(null);
   };
 
   // ── Sidebar animation ──
@@ -247,13 +278,14 @@ export default function MemoryPalaceScreen() {
   };
 
   useEffect(() => {
-    if (currentVideo) {
-      setVideoSource(currentVideo.video_url);
-    } else {
-      setVideoSource(null);
-      try { videoPlayer.pause(); } catch {}
-    }
-  }, [currentVideo]);
+    if (!currentVideo || !videoSource) return;
+    const failed = () => markLoadFailed(currentVideo.video_url);
+    const subscription = videoPlayer.addListener('statusChange', ({ status }) => {
+      if (status === 'error') failed();
+    });
+    if (videoPlayer.status === 'error') failed();
+    return () => subscription.remove();
+  }, [videoPlayer, videoSource, currentVideo, mediaValues, attempt]);
 
   const handleDeleteVideo = (vid: MemoryVideo) => {
     Alert.alert(t('memory_delete_memory'), t('memory_delete_memory_confirm'), [
@@ -300,9 +332,9 @@ export default function MemoryPalaceScreen() {
     if (activeTab === 'diary') {
       setCurrentDiary(item);
       setDiaryContent(item.content || '');
-      setDiaryImages(item.image_urls ?? []);
+      setDiaryImages([...(item.image_urls ?? [])]);
     } else {
-      setCurrentVideo(item);
+      setCurrentVideo({ ...item });
     }
     toggleSidebar();
   };
@@ -487,7 +519,9 @@ export default function MemoryPalaceScreen() {
             >
               {diaryImages.map((uri, idx) => (
                 <View key={idx} style={styles.imageCard}>
-                  <Image source={{ uri }} style={styles.imageThumb} />
+                  {urls?.[uri] ? (
+                    <Image source={{ uri: urls[uri]! }} style={styles.imageThumb} onError={() => markLoadFailed(uri)} />
+                  ) : renderMediaStatus(uri, themeTextColor)}
                   <TouchableOpacity
                     style={styles.imageRemoveBtn}
                     onPress={() => handleRemoveDiaryImage(idx)}
@@ -566,13 +600,13 @@ export default function MemoryPalaceScreen() {
         <Text style={[styles.mediaAge, { color: themeSecondaryText }]}>{t('memory_pet_age_prefix')}{vid.pet_age}</Text>
 
         <View style={styles.videoContainer}>
-          <VideoView
+          {videoSource ? <VideoView
             player={videoPlayer}
             style={styles.videoPlayer}
             nativeControls
             contentFit="contain"
             allowsFullscreen
-          />
+          /> : renderMediaStatus(vid.video_url, '#fff')}
         </View>
 
         <TouchableOpacity style={[styles.deleteMediaBtn, { backgroundColor: themeCardBg }]} onPress={() => handleDeleteVideo(vid)}>

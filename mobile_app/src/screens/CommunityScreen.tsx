@@ -332,33 +332,26 @@ export default function CommunityScreen() {
   };
 
   // ── Optimistic toggle interaction ──
+  const pendingInteractions = useRef(new Set<string>());
   const handleToggle = (postId: string, type: 'hugs_users' | 'tissues_users') => {
     const uid = currentUserIdRef.current;
     if (!uid) return;
 
-    setPosts(prev =>
-      prev.map(p => {
-        if (p.id !== postId) return p;
-        const arr = p[type] ?? [];
-        const newArr = arr.includes(uid)
-          ? arr.filter(id => id !== uid)
-          : [...arr, uid];
-        return { ...p, [type]: newArr };
-      }),
-    );
+    const key = `${postId}:${type}`;
+    if (pendingInteractions.current.has(key)) return;
+    const post = posts.find(p => p.id === postId);
+    if (!post) return;
+    pendingInteractions.current.add(key);
 
-    toggleInteraction(postId, uid, type).catch(() => {
-      setPosts(prev =>
-        prev.map(p => {
-          if (p.id !== postId) return p;
-          const arr = p[type] ?? [];
-          const newArr = arr.includes(uid)
-            ? arr.filter(id => id !== uid)
-            : [...arr, uid];
-          return { ...p, [type]: newArr };
-        }),
-      );
-    });
+    const previous = post[type] ?? [];
+    const updateUsers = (users: string[]) => {
+      setPosts(prev => prev.map(p => p.id === postId ? { ...p, [type]: users } : p));
+    };
+    updateUsers(previous.includes(uid) ? previous.filter(id => id !== uid) : [...previous, uid]);
+    toggleInteraction(postId, type)
+      .then(updateUsers)
+      .catch(() => updateUsers(previous))
+      .finally(() => pendingInteractions.current.delete(key));
   };
 
   // ── Delete ──

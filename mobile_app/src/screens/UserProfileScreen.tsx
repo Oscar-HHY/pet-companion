@@ -8,6 +8,7 @@ import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/nativ
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { colors } from '../theme/colors';
+import { activeDueRecords, daysUntil } from '../utils/deworming';
 import { supabase } from '../services/supabaseClient';
 import {
   uploadAvatar, recordProfileVisit, getProfileVisitors,
@@ -16,7 +17,7 @@ import {
   sendFriendRequest, acceptFriendRequest, rejectFriendRequest,
   removeFriend, getPendingFriendRequests, checkFriendshipStatus,
   deleteChatMessages, blockUser, unblockUser, isUserBlocked,
-  getMyReports, getVaccinations, Vaccination,
+  getDewormings, Deworming, getMyReports, getVaccinations, Vaccination,
 } from '../services/PetDatabaseService';
 import { BadgeContext } from '../context/BadgeContext';
 import { useSettings } from '../context/SettingsContext';
@@ -54,6 +55,7 @@ export default function UserProfileScreen() {
   const [currentUserId, setCurrentUserId] = useState('');
   const [nickname, setNickname] = useState('');
   const [contactInfo, setContactInfo] = useState('');
+  const [contactOwner, setContactOwner] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -72,6 +74,7 @@ export default function UserProfileScreen() {
   // Notifications (unread comments on my posts + upcoming vaccinations)
   const [unreadCount, setUnreadCount] = useState(0);
   const [unreadComments, setUnreadComments] = useState<CommentNotification[]>([]);
+  const [dueDewormings, setDueDewormings] = useState<Deworming[]>([]);
   const [upcomingVaccinations, setUpcomingVaccinations] = useState<Vaccination[]>([]);
   const [notifModalVisible, setNotifModalVisible] = useState(false);
 
@@ -110,6 +113,7 @@ export default function UserProfileScreen() {
   };
 
   const loadProfile = useCallback(async () => {
+    setContactOwner(null);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
@@ -133,8 +137,14 @@ export default function UserProfileScreen() {
 
       if (data) {
         setNickname(data.nickname || '');
-        setContactInfo(data.contact_info || '');
         setAvatarUrl(data.avatar_url || null);
+      }
+      if (profileId === user.id) {
+        const { data: row, error: privateError } = await supabase.from('user_private_profiles')
+          .select('contact_info').eq('user_id', user.id).maybeSingle();
+        if (privateError) throw privateError;
+        setContactInfo(row?.contact_info ?? '');
+        setContactOwner(user.id);
       }
     } catch (e: any) {
       console.warn('loadProfile:', e.message);
@@ -282,8 +292,6 @@ export default function UserProfileScreen() {
           {
             id: user.id,
             nickname: nickname.trim(),
-            contact_info: contactInfo.trim(),
-            email: user.email || '',
             avatar_url: avatarUrl,
             updated_at: new Date().toISOString(),
           },
@@ -291,6 +299,12 @@ export default function UserProfileScreen() {
         );
 
       if (error) throw error;
+      if (contactOwner === user.id && isSelf) {
+        const { error: privateError } = await supabase.from('user_private_profiles').upsert({
+          user_id: user.id, contact_info: contactInfo.trim(), updated_at: new Date().toISOString(),
+        });
+        if (privateError) throw privateError;
+      }
       Alert.alert(t('success'), t('user_profile_saved'));
       setIsEditing(false);
     } catch (e: any) {
@@ -471,10 +485,13 @@ export default function UserProfileScreen() {
   const openNotifications = async () => {
     setNotifModalVisible(true);
     try {
-      const [comments, vaccs] = await Promise.all([
+      const [dewormings, comments, vaccs] = await Promise.all([
+        getDewormings(currentUserId).catch(() => []),
         getUnreadComments(currentUserId),
         getVaccinations(currentUserId).catch(() => [] as Vaccination[]),
       ]);
+      setDueDewormings(activeDueRecords(dewormings).filter(row => daysUntil(row.next_due_date) <= 14)
+        .sort((a, b) => a.next_due_date.localeCompare(b.next_due_date)));
       setUnreadComments(comments);
 
       // Surface vaccinations whose next_due_date is within 14 days (or past),
@@ -490,8 +507,7 @@ export default function UserProfileScreen() {
         .sort((a, b) => new Date(a.next_due_date).getTime() - new Date(b.next_due_date).getTime());
       setUpcomingVaccinations(upcoming);
 
-      await markCommentsAsRead(currentUserId);
-      setUnreadCount(0);
+      if (await markCommentsAsRead()) setUnreadCount(0);
     } catch (e: any) {
       console.warn('openNotifications:', e.message);
     }
@@ -608,7 +624,34 @@ export default function UserProfileScreen() {
                 })}
               </View>
             )}
-            {unreadComments.length === 0 && upcomingVaccinations.length === 0 ? (
+            {dueDewormings.length > 0 && (
+              <View style={{ marginBottom: 12 }}>
+                {dueDewormings.map((v) => {
+                  const diffDays = daysUntil(v.next_due_date!);
+                  const label =
+                    diffDays < 0 ? t('health_vaccine_overdue_label')
+                    : diffDays === 0 ? t('health_vaccine_due_today_label')
+                    : t('health_vaccine_upcoming_label');
+                  const due_color = diffDays <= 0 ? '#dc2626' : colors.primary;
+                  return (
+                    <View key={v.id} style={styles.visitorRow}>
+                      <View style={[styles.visitorAvatarPlaceholder, { backgroundColor: due_color + '22' }]}>
+                        <MaterialIcons name="pest-control" size={20} color={due_color} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.visitorName, { color: themeTextColor }]}>
+                          {label} · {t('dew_title')} · {t('dew_' + v.deworm_type)}
+                        </Text>
+                        <Text style={[styles.visitorTime, { color: themeSecondaryText }]}>
+                          {t('dew_next')}{v.next_due_date}
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+            {unreadComments.length === 0 && upcomingVaccinations.length === 0 && dueDewormings.length === 0 ? (
               <View style={styles.emptyVisitors}>
                 <MaterialIcons name="notifications-none" size={32} color={colors.slate300} />
                 <Text style={[styles.emptyVisitorsText, { color: themeSecondaryText }]}>{t('user_no_notifications')}</Text>
@@ -918,7 +961,8 @@ export default function UserProfileScreen() {
             <Text style={styles.label}>{t('user_contact')}</Text>
             <TextInput
               style={styles.input}
-              value={contactInfo}
+              editable={!!contactOwner && contactOwner === currentUserId}
+              value={contactOwner === currentUserId ? contactInfo : ''}
               onChangeText={setContactInfo}
               placeholder={t('user_contact_placeholder')}
               placeholderTextColor={colors.slate400}
@@ -956,7 +1000,7 @@ export default function UserProfileScreen() {
               <Text style={[styles.infoLabel, { color: themeTextColor }]}>{t('user_nickname')}</Text>
               <Text style={[styles.infoValue, { color: themeSecondaryText }]}>{nickname || t('user_not_set')}</Text>
             </View>
-            {isSelf && (
+            {isSelf && !!contactOwner && contactOwner === currentUserId && (
               <View style={styles.infoRow}>
                 <Text style={[styles.infoLabel, { color: themeTextColor }]}>{t('user_contact')}</Text>
                 <Text style={[styles.infoValue, { color: themeSecondaryText }]}>{contactInfo || t('user_not_set')}</Text>

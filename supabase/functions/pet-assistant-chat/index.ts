@@ -1,7 +1,7 @@
 // Edge Function: pet-assistant-chat
 // Answers the owner's questions about their pet from ALL of their own records:
 // pet profile, health questionnaires, medical records (incl. OCR'd report text),
-// vaccinations, weights, activity log, and Memory Palace diaries / videos / voice
+// vaccinations, dewormings, weights, activity log, and Memory Palace diaries / videos / voice
 // clips (titles + metadata only for media).
 //
 // Every query runs with the caller's JWT, so RLS guarantees we only ever read
@@ -63,7 +63,7 @@ async function loadRecords(client: SupabaseClient, userId: string) {
     client.from(table).select('*').eq('user_id', userId).order(order, { ascending: false });
   const ninetyDaysAgo = new Date(Date.now() - 90 * 86_400_000).toISOString();
 
-  const [pet, questionnaires, medical, vaccines, weights, activities, diaries, videos, echos] = await Promise.all([
+  const [pet, questionnaires, medical, vaccines, weights, activities, diaries, videos, echos, dewormings] = await Promise.all([
     client.from('pets').select('name, breed, age, bio').eq('user_id', userId).maybeSingle(),
     q('health_questionnaires'),
     q('medical_records'),
@@ -75,6 +75,13 @@ async function loadRecords(client: SupabaseClient, userId: string) {
     q('memory_diaries'),
     q('memory_videos'),
     q('memory_echos'),
+    Promise.resolve(q('dewormings', 'deworm_date')).then(({ data, error }) => {
+      if (error) throw error;
+      return data ?? [];
+    }).catch(error => {
+      console.warn('[pet-assistant] dewormings unavailable', error.message);
+      return [];
+    }),
   ]);
 
   const failed = [pet, questionnaires, medical, vaccines, weights, activities, diaries, videos, echos]
@@ -85,6 +92,7 @@ async function loadRecords(client: SupabaseClient, userId: string) {
     pet: pet.data as Row | null,
     questionnaires: (questionnaires.data ?? []) as Row[],
     medical: (medical.data ?? []) as Row[],
+    dewormings: dewormings as Row[],
     vaccines: (vaccines.data ?? []) as Row[],
     weights: (weights.data ?? []) as Row[],
     activities: (activities.data ?? []) as Row[],
@@ -107,6 +115,10 @@ function buildRecordsText(r: Awaited<ReturnType<typeof loadRecords>>, tz: string
       ['疫苗名称', v.vaccine_name], ['剂次', v.dose_number],
       ['下次接种', v.next_due_date ? f.date(v.next_due_date) : ''],
     ])}`).join('\n') || '（无记录）'));
+
+  const types: Record<string, string> = { both: '体内+体外', internal: '体内', external: '体外' };
+  sections.push('## 驱虫记录\n' + (r.dewormings.map(d =>
+    `- ${types[String(d.deworm_type)]}：${d.deworm_date}，下次驱虫：${d.next_due_date || '未设置'}`).join('\n') || '（无记录）'));
 
   sections.push(`## 体重记录（${r.weights.length} 条，新→旧，单位 kg）\n` + (r.weights.map((w) =>
     `- ${f.date(w.created_at)}：${w.weight} kg`).join('\n') || '（无记录）'));
@@ -156,7 +168,7 @@ function systemPrompt(records: string, today: string): string {
 
 规则：
 1. 关于这只宠物的事实，只能依据 <pet_records> 中的资料回答；回答时尽量注明对应记录的日期。资料里没有的，直接说"记录里没有找到"，不要编造。
-2. 可以基于资料做整理和计算（例如体重变化趋势、距离下次疫苗还有几天、某段时间看了几次病）。
+2. 可以基于资料做整理和计算（例如体重变化趋势、距离下次疫苗或驱虫还有几天、某段时间看了几次病）。
 3. 可以提供一般性的养宠常识，但要和记录中的事实区分开。
 4. 你不是兽医：不做诊断，不给出具体药物剂量或改药/停药建议。出现呼吸困难、抽搐、大量出血、中毒、持续呕吐腹泻、精神极差等紧急情况时，提醒立即就医。
 5. 用用户提问的语言回答，简洁友好，适合手机阅读，不使用 Markdown 表格。

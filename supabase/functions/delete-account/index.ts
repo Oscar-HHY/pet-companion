@@ -8,7 +8,7 @@
 //   1. Storage objects under <userId>/ in pets/avatars/memory_media/medical_reports buckets.
 //   2. Public tables with NO FK back to user_profiles (would orphan otherwise):
 //      pets, pet_activities, health_questionnaires, medical_records,
-//      vaccinations, weight_records, ai_chat_messages, ai_conversations, ai_usage_events.
+//      vaccinations, dewormings, user_private_profiles, weight_records, ai_chat_messages, ai_conversations, ai_usage_events.
 //   3. user_profiles row — ON DELETE CASCADE cleans up: community_posts,
 //      post_comments, blocked_users, chat_messages, content_reports,
 //      friendships, memory_diaries, memory_echos, memory_videos, profile_visits.
@@ -31,6 +31,8 @@ const ORPHAN_TABLES = [
   'health_questionnaires',
   'medical_records',
   'vaccinations',
+  'dewormings',
+  'user_private_profiles',
   'weight_records',
   'ai_chat_messages',
   'ai_conversations',

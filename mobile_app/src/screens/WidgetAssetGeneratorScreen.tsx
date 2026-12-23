@@ -1,16 +1,16 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import * as FileSystem from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AvatarMap, loadAvatarMap, saveAvatar, deleteAvatar } from '../services/companionAvatars';
 import PetAvatar from '../components/PetAvatar';
+import { EdgeFunctionError } from '../services/invokeFunction';
 import { generatePixelPet } from '../services/SeedreamAPI';
-import { getPetProfile, updatePixelAvatarUrl } from '../services/PetDatabaseService';
+import { updatePixelAvatarUrl } from '../services/PetDatabaseService';
 import { supabase } from '../services/supabaseClient';
 import { colors } from '../theme/colors';
 import { useSettings } from '../context/SettingsContext';
@@ -18,9 +18,6 @@ import { useT } from '../i18n';
 import type { ActivityType } from '../services/liveActivity';
 
 // ── 常量 ──────────────────────────────────────────────────
-const AVATAR_STORAGE_KEY = 'companion_avatar_map';
-const AVATAR_DIR = 'companion_avatars/';
-
 const ACTIVITY_SLOTS: Array<{
   type: ActivityType; label: string; emoji: string; color: string;
 }> = [
@@ -29,50 +26,11 @@ const ACTIVITY_SLOTS: Array<{
   { type: 'play', label: '陪玩', emoji: '🎾', color: '#FF9800' },
 ];
 
-type AvatarMap = Record<string, string | null>;
-
-// ── 工具函数 ──────────────────────────────────────────────
-// 头像缓存按 userId 隔离：AsyncStorage key 和本地文件目录都带上 userId，
-// 否则同一台设备上切换账号时会读到上一个账号缓存的像素形象（数据串号）。
-function avatarStorageKey(userId: string): string {
-  return `${AVATAR_STORAGE_KEY}_${userId}`;
-}
-
-async function getAvatarDir(userId: string): Promise<string> {
-  const dir = (FileSystem.documentDirectory ?? '') + AVATAR_DIR + userId + '/';
-  const info = await FileSystem.getInfoAsync(dir);
-  if (!info.exists) await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
-  return dir;
-}
-
-async function loadAvatarMap(userId: string): Promise<AvatarMap> {
-  try {
-    const raw = await AsyncStorage.getItem(avatarStorageKey(userId));
-    if (!raw) return {};
-    const map: AvatarMap = JSON.parse(raw);
-    // 验证文件是否仍存在
-    for (const key of Object.keys(map)) {
-      if (map[key]) {
-        const info = await FileSystem.getInfoAsync(map[key]!);
-        if (!info.exists) map[key] = null;
-      }
-    }
-    return map;
-  } catch { return {}; }
-}
-
-async function saveAvatarMap(userId: string, map: AvatarMap): Promise<void> {
-  await AsyncStorage.setItem(avatarStorageKey(userId), JSON.stringify(map));
-}
-
-// ============================================================
-// WidgetAssetGeneratorScreen
-// ============================================================
-
 export default function WidgetAssetGeneratorScreen({ navigation }: any) {
   const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark } = useSettings();
   const t = useT();
 
+  const currentUser = useRef<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [selectedType, setSelectedType] = useState<ActivityType>('walk');
   const [avatarMap, setAvatarMap] = useState<AvatarMap>({});
@@ -85,13 +43,24 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
 
   // ── 初始化 ──
   useEffect(() => {
-    (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      setUserId(user.id);
-      const map = await loadAvatarMap(user.id);
-      setAvatarMap(map);
-    })();
+    let active = true;
+    const { data } = supabase.auth.onAuthStateChange((_, session) => {
+      const id = session?.user.id ?? null;
+      if (!active || id === currentUser.current) return;
+      currentUser.current = id;
+      setUserId(null);
+      setAvatarMap({});
+      setSourcePhoto(null);
+      setGenerating(false);
+      setSaving(false);
+      if (id) loadAvatarMap(id).then(map => {
+        if (active && currentUser.current === id) {
+          setAvatarMap(map);
+          setUserId(id);
+        }
+      });
+    });
+    return () => { active = false; currentUser.current = null; data.subscription.unsubscribe(); };
   }, []);
 
   // ── 选择照片 ──
@@ -104,7 +73,7 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8,
     });
-    if (!result.canceled && result.assets[0]) {
+    if (userId && currentUser.current === userId && !result.canceled && result.assets[0]) {
       setSourcePhoto(result.assets[0].uri);
     }
   };
@@ -116,15 +85,10 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
     try {
       const result = await generatePixelPet(sourcePhoto);
 
-      // 下载到永久本地存储（documentDirectory，不会被系统清理；按 userId 隔离目录）
-      const dir = await getAvatarDir(userId);
-      const localPath = dir + `${selectedType}.jpg`;
-      await FileSystem.downloadAsync(result.imageUrl, localPath);
-
-      // 更新映射
-      const newMap = { ...avatarMap, [selectedType]: localPath };
+      if (currentUser.current !== userId) return;
+      const newMap = await saveAvatar(userId, selectedType, result.imageUrl);
+      if (currentUser.current !== userId) return;
       setAvatarMap(newMap);
-      await saveAvatarMap(userId, newMap);
 
       // 同时更新 Supabase（兼容旧逻辑）
       await updatePixelAvatarUrl(userId, result.imageUrl).catch(() => {});
@@ -134,9 +98,10 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
         t('widget_manager_generate_body').replace('{label}', t(`companion_${selectedType}`)),
       );
     } catch (e: any) {
-      Alert.alert(t('widget_generate_fail'), e.message || t('widget_retry'));
+      Alert.alert(t('widget_generate_fail'), e instanceof EdgeFunctionError && e.code === 'daily_limit_reached'
+        ? t('widget_generate_limit') : t('widget_retry'));
     } finally {
-      setGenerating(false);
+      if (currentUser.current === userId) setGenerating(false);
     }
   };
 
@@ -155,7 +120,7 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
     } catch (e: any) {
       Alert.alert(t('widget_save_fail'), e.message || t('widget_retry'));
     } finally {
-      setSaving(false);
+      if (currentUser.current === userId) setSaving(false);
     }
   };
 
@@ -166,11 +131,13 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
       { text: t('widget_manager_cancel'), style: 'cancel' },
       {
         text: t('widget_manager_action_remove'), style: 'destructive', onPress: async () => {
-          if (!userId) return;
-          try { await FileSystem.deleteAsync(currentAvatar, { idempotent: true }); } catch {}
-          const newMap = { ...avatarMap, [selectedType]: null };
-          setAvatarMap(newMap);
-          await saveAvatarMap(userId, newMap);
+          if (!userId || currentUser.current !== userId) return;
+          try {
+            const map = await deleteAvatar(userId, selectedType);
+            if (currentUser.current === userId) setAvatarMap(map);
+          } catch {
+            if (currentUser.current === userId) Alert.alert(t('widget_retry'));
+          }
         },
       },
     ]);

@@ -1,9 +1,9 @@
 # Pet Companion (萌宠无忧) — Handoff
 
-**Last updated:** 2026-12-21 (session 17)
-**Status:** **v1.1.0 (build 5) is LIVE on the App Store** (non-mainland regions). Apple approved it after the 2026-10-16 submission; the user clicked Release in App Store Connect and confirmed on 2026-11-14 that the post-launch smoke test of the live App Store build passed. Backend (DB migrations + edge functions) is live in production. All code pushed to GitHub.
+**Last updated:** 2026-12-23 (session 18)
+**Status:** **v1.1.0 (build 5) is LIVE on the App Store** (non-mainland regions). **v1.1.1 (build 6) is code-complete, not yet uploaded.** Its backend (2 migrations, `delete-account`, `pet-assistant-chat`) is already live in production and compatible with 1.1.0.
 
-**Next step:** nothing blocking today, but **v1.1.1 must ship before 2027-03-29** (Memory Palace links start expiring — see "v1.1.1 to-do"). The user postponed all of it on 2026-12-21; don't start without asking. Other candidates in Open items (custom SMTP for forgot-password, Supabase Pro/backups before growth, RLS performance advisors) or plan v1.2 features.
+**Next step:** ship v1.1.1 **before 2027-03-29** (Memory Palace links in 1.1.0 start expiring). Order agreed on 2026-12-23: v1.1.1 → v1.2 (widget with the user's pet) → multi-pet support.
 - Any future app change: bump build to **6+** (build numbers can't be reused in ASC), archive → upload → submit.
 - **Reply to the user in Chinese.**
 
@@ -123,12 +123,16 @@ Main app `ios/mobileapp/Info.plist` **hardcodes `CFBundleVersion`**; the Live Ac
 
 ---
 
-## v1.1.1 to-do (needs an app release; found in the 2026-12-21 review)
+## v1.1.1 (build 6) — done in code, session 18 (2026-12-23)
 
-1. **⏰ Before 2027-03-29**: `memory_videos.video_url` / `memory_diaries.image_urls` store 1-year signed URLs (7 live, expiring 2027-03-29 → 2027-05-29; 3 are not on the current project's host). Store object paths and sign on display (like `medical_reports`), and convert existing rows.
-2. Hugs/tissues on other people's posts, and marking comments read, don't persist: `toggleInteraction` / `markCommentsAsRead` update rows the caller doesn't own, so RLS matches 0 rows with no error. Use narrow RPCs or a reactions table; don't widen the UPDATE policies.
-3. Move `user_profiles.contact_info` to owner-only storage.
-4. Show a localized message when `generate-pixel-pet` returns `daily_limit_reached` (1.1.0 shows a raw English error).
+- **Deworming reminders** (Health tab): `dewormings` table, `DewormingSection.tsx`, `utils/deworming.ts`; notification at 9:00 on the due date; shown in the notification sheet; the AI assistant reads them.
+- **Memory Palace links**: new uploads store object paths; `signMemoryMedia` signs for 1 h on display and also accepts the old signed URLs, so rows were NOT converted (1.1.0 still reads them). 3 videos point to the deleted old Supabase project and can't be recovered: the app shows "unavailable".
+- **Hugs/tissues and read state** use RPCs `toggle_post_interaction` / `mark_my_comments_read`. Security advisor warns about them (SECURITY DEFINER callable by signed-in users): intended, they only touch the caller's own id.
+- **Contact info** lives in `user_private_profiles` (owner-only). A trigger moves values that 1.1.0 still writes; 1.1.0 shows the field blank until the user updates.
+- **Pixel avatars** are stored by file name (`companionAvatars.ts`); absolute paths could go stale when an app update moves the container. Localized daily-limit message.
+- About screen reads the version from `app.json`.
+- **Verified**: tsc, deno check, Release simulator build + launch, live API test with the reviewer accounts (RPCs, privacy, media signing, assistant). **Not verified**: tapping through the new UI, real notification delivery on a device.
+- **At release**: copy `PRIVACY.md` to the `Oscar-HHY/pet-companion-privacy` repo (`privacy.md` + `README.md`); What's New text is in `APP_STORE_LISTING.md`. Version lives in pbxproj ×4, `Info.plist`, `app.json`, `package.json` + lock.
 
 **Maintainability (do before v1.2 features):** baseline migration for the core tables (only in local `schema.sql`) + align 7 older migration filenames with the remote versions (don't `db push` until then); CI with tsc/ESLint/RLS tests; install CocoaPods, then align Expo deps (`npx expo install --check`; `expo-file-system` is 55, SDK 54 expects 19); split `PetDatabaseService.ts` by domain and merge its 5 copies of the upload code; split big screens only when touching them.
 
@@ -166,3 +170,4 @@ Main app `ios/mobileapp/Info.plist` **hardcodes `CFBundleVersion`**; the Live Ac
 - **S15 (2026-10-16)**: ID verification done; fixed quarantined hermesc; cable-installed Release build on iPhone, user tested OK; uploaded 1.1.0 (build 5); updated live privacy policy repo; App Privacy labels + review notes; **submitted for review**; pushed all commits; switched git GitHub auth to Oscar-HHY.
 - **S16 (2026-11-14)**: v1.1.0 approved, released by the user, live smoke test passed → v1.1.0 live.
 - **S17 (2026-12-21)**: code review; server-side fixes live without an app release: migration `20261221080837` (profile email always kept empty via trigger, `pixel` usage kind) and `generate-pixel-pet` (10 attempts / rolling 24h, counted before the paid call, so failures count too). Pixel avatars were failing in production because Ark retired `doubao-seedream-5-0-260128` on 2026-11-24; v8 uses `doubao-seedream-5-0-flash-260915` (user chose the cheapest, ~¥0.12/image) and logs upstream errors. User confirmed a real generation works in the live app.
+- **S18 (2026-12-23)**: v1.1.1 (deworming + all to-do items) coded, backend live; wrap-up routine now includes an ignore check and automatic commits.

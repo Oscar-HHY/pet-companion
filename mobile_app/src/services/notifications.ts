@@ -1,9 +1,10 @@
-// Local push notifications for vaccination reminders.
+// Local push notifications for vaccination and deworming reminders.
 // Behaves like an iOS Reminders alert at the scheduled time — banner on lock
 // screen + entry in notification center.
 
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import { reminderTime } from '../utils/deworming';
 
 // Foreground presentation: show banner + sound even if user is in the app.
 Notifications.setNotificationHandler({
@@ -48,29 +49,37 @@ export interface VaccinationReminderInput {
 export async function scheduleVaccinationReminder(
   input: VaccinationReminderInput,
 ): Promise<string | null> {
+  const body = input.bodyTemplate
+    .replace('{pet}', input.petName || 'pet')
+    .replace('{dose}', input.doseNumber || '?');
+
+  return scheduleDueReminder(input.nextDueDate, input.titleTemplate, body, 'vaccination');
+}
+
+export function scheduleDewormingReminder(nextDueDate: string, title: string, body: string) {
+  return scheduleDueReminder(nextDueDate, title, body, 'deworming');
+}
+
+async function scheduleDueReminder(nextDueDate: string, title: string, body: string, kind: 'vaccination' | 'deworming') {
   const ok = await ensureNotificationPermission();
   if (!ok) return null;
 
-  const parts = input.nextDueDate.split('-');
+  const parts = nextDueDate.split('-');
   if (parts.length !== 3) return null;
   const [y, m, d] = parts.map((p) => Number(p));
   if (!y || !m || !d) return null;
 
   // Local 9:00 AM on the due date.
-  const fireAt = new Date(y, m - 1, d, 9, 0, 0, 0);
-  if (fireAt.getTime() <= Date.now() + 60_000) return null; // past or imminent — skip
-
-  const body = input.bodyTemplate
-    .replace('{pet}', input.petName || 'pet')
-    .replace('{dose}', input.doseNumber || '?');
+  const fireAt = reminderTime(nextDueDate);
+  if (fireAt.getTime() <= Date.now() + (kind === 'vaccination' ? 60_000 : 0)) return null; // past or imminent — skip
 
   try {
     const id = await Notifications.scheduleNotificationAsync({
       content: {
-        title: input.titleTemplate,
+        title,
         body,
         sound: Platform.OS === 'ios' ? 'default' : undefined,
-        data: { kind: 'vaccination', nextDueDate: input.nextDueDate },
+        data: { kind, nextDueDate },
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -84,12 +93,14 @@ export async function scheduleVaccinationReminder(
   }
 }
 
-export async function cancelReminder(notificationId: string | null | undefined): Promise<void> {
-  if (!notificationId) return;
+export async function cancelReminder(notificationId: string | null | undefined): Promise<boolean> {
+  if (!notificationId) return true;
   try {
     await Notifications.cancelScheduledNotificationAsync(notificationId);
+    return true;
   } catch (e) {
     console.warn('[notifications] cancel failed:', (e as Error).message);
+    return false;
   }
 }
 

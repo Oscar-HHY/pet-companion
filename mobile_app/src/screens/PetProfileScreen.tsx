@@ -18,7 +18,7 @@ import { supabase } from '../services/supabaseClient';
 import { useSettings } from '../context/SettingsContext';
 import { useT } from '../i18n';
 import { colors } from '../theme/colors';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { loadAvatarMap } from '../services/companionAvatars';
 import {
   startActivity, stopActivity,
   ActivityType, COMPANION_ACTIONS,
@@ -57,9 +57,10 @@ export default function PetProfileScreen() {
   const isOwnPet = !targetUserId || targetUserId === currentUserId;
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) setCurrentUserId(user.id);
+    const { data } = supabase.auth.onAuthStateChange((_, session) => {
+      setCurrentUserId(session?.user.id ?? null);
     });
+    return () => data.subscription.unsubscribe();
   }, []);
 
   const handleGoBack = () => {
@@ -126,10 +127,12 @@ export default function PetProfileScreen() {
   useFocusEffect(useCallback(() => {
     loadProfile();
     // 头像缓存按 userId 隔离，避免同设备切换账号时读到上一个账号的像素形象
-    if (!currentUserId) { setAvatarMap({}); return; }
-    AsyncStorage.getItem(`companion_avatar_map_${currentUserId}`)
-      .then(raw => setAvatarMap(raw ? JSON.parse(raw) : {}))
-      .catch(() => {});
+    let active = true;
+    setAvatarMap({});
+    if (currentUserId) loadAvatarMap(currentUserId).then(map => {
+      if (active) setAvatarMap(map);
+    });
+    return () => { active = false; };
   }, [loadProfile, currentUserId]));
 
   // pixel_avatar_url 是 OpenAI 临时 URL（1小时过期）

@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { supabase, supabaseUrl } from './supabaseClient';
 import * as FileSystem from 'expo-file-system/legacy';
 
 // ═══════════════════════════════════════════
@@ -370,8 +370,6 @@ export async function getWeightRecords(userId: string): Promise<WeightRecord[]> 
 export interface UserProfile {
   id: string;
   nickname: string;
-  contact_info: string;
-  email: string;
   avatar_url: string | null;
   updated_at?: string;
 }
@@ -379,27 +377,11 @@ export interface UserProfile {
 export async function getUserProfile(userId: string): Promise<UserProfile | null> {
   const { data, error } = await supabase
     .from('user_profiles')
-    .select('*')
+    .select('id, nickname, avatar_url, updated_at')
     .eq('id', userId)
     .maybeSingle();
   if (error) throw new Error(`读取用户信息失败: ${error.message}`);
   return data as UserProfile | null;
-}
-
-export async function saveUserProfile(
-  userId: string,
-  profile: Omit<UserProfile, 'id' | 'updated_at'>,
-): Promise<UserProfile> {
-  const { data, error } = await supabase
-    .from('user_profiles')
-    .upsert(
-      { id: userId, ...profile, updated_at: new Date().toISOString() },
-      { onConflict: 'id' },
-    )
-    .select()
-    .single();
-  if (error) throw new Error(`保存用户信息失败: ${error.message}`);
-  return data as UserProfile;
 }
 
 export async function uploadAvatar(
@@ -489,28 +471,11 @@ export async function getCommunityPosts(limit = 30): Promise<CommunityPost[]> {
 
 export async function toggleInteraction(
   postId: string,
-  userId: string,
   type: 'hugs_users' | 'tissues_users',
 ): Promise<string[]> {
-  // Read current array
-  const { data: post, error: readErr } = await supabase
-    .from('community_posts')
-    .select(type)
-    .eq('id', postId)
-    .single();
-  if (readErr) throw new Error(`读取失败: ${readErr.message}`);
-
-  const arr: string[] = (post as any)[type] ?? [];
-  const idx = arr.indexOf(userId);
-  const newArr = idx >= 0 ? arr.filter(id => id !== userId) : [...arr, userId];
-
-  const { error } = await supabase
-    .from('community_posts')
-    .update({ [type]: newArr })
-    .eq('id', postId);
-  if (error) throw new Error(`更新互动失败: ${error.message}`);
-
-  return newArr;
+  const { data, error } = await supabase.rpc('toggle_post_interaction', { p_post_id: postId, p_type: type });
+  if (error) throw error;
+  return data;
 }
 
 export async function deleteCommunityPost(id: string): Promise<void> {
@@ -827,41 +792,14 @@ export async function getUnreadComments(
 /**
  * Mark all notifications as read for currentUserId (both scenarios).
  */
-export async function markCommentsAsRead(currentUserId: string): Promise<void> {
+export async function markCommentsAsRead(): Promise<boolean> {
   try {
-    // Scenario A: comments on my posts
-    const { data: myPosts } = await supabase
-      .from('community_posts')
-      .select('id')
-      .eq('user_id', currentUserId);
-    const postIds = (myPosts ?? []).map(p => p.id);
-
-    if (postIds.length > 0) {
-      await supabase
-        .from('post_comments')
-        .update({ is_read: true })
-        .in('post_id', postIds)
-        .neq('user_id', currentUserId)
-        .eq('is_read', false);
-    }
-
-    // Scenario B: replies to my comments
-    const { data: myComments } = await supabase
-      .from('post_comments')
-      .select('id')
-      .eq('user_id', currentUserId);
-    const commentIds = (myComments ?? []).map(c => c.id);
-
-    if (commentIds.length > 0) {
-      await supabase
-        .from('post_comments')
-        .update({ is_read: true })
-        .in('parent_comment_id', commentIds)
-        .neq('user_id', currentUserId)
-        .eq('is_read', false);
-    }
-  } catch (e: any) {
-    console.warn('markCommentsAsRead:', e.message);
+    const { error } = await supabase.rpc('mark_my_comments_read');
+    if (error) throw error;
+    return true;
+  } catch (error) {
+    console.warn('markCommentsAsRead:', error);
+    return false;
   }
 }
 
@@ -904,6 +842,38 @@ export async function updateDiary(
   return data as MemoryDiary;
 }
 
+export function memoryMediaPath(value: string): string | null {
+  try {
+    let path = value.split(/[?#]/, 1)[0];
+    if (/^https?:/i.test(value)) {
+      const url = new URL(value);
+      const prefix = '/storage/v1/object/sign/memory_media/';
+      if (url.origin !== new URL(supabaseUrl).origin || !url.pathname.startsWith(prefix)) return null;
+      path = url.pathname.slice(prefix.length);
+    }
+    path = decodeURIComponent(path);
+    const parts = path.split('/');
+    return parts.length === 2 && parts.every(part => part && part !== '.' && part !== '..' && !part.includes(':'))
+      ? path : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function signMemoryMedia(values: string[]): Promise<Record<string, string | null>> {
+  const entries = values.map(value => [value, memoryMediaPath(value)] as const);
+  const paths = [...new Set(entries.map(([, path]) => path).filter((path): path is string => path !== null))];
+  const urls = new Map<string, string>();
+  if (paths.length) {
+    const { data, error } = await supabase.storage.from('memory_media').createSignedUrls(paths, 3600);
+    if (error) throw error;
+    for (const item of data ?? []) {
+      if (item.path && item.signedUrl && !item.error) urls.set(item.path, item.signedUrl);
+    }
+  }
+  return Object.fromEntries(entries.map(([value, path]) => [value, path ? urls.get(path) ?? null : null]));
+}
+
 export async function uploadMemoryImage(userId: string, imageUri: string): Promise<string> {
   const ext = imageUri.split('.').pop() || 'jpg';
   const fileName = `${userId}/img_${Date.now()}.${ext}`;
@@ -925,12 +895,7 @@ export async function uploadMemoryImage(userId: string, imageUri: string): Promi
     .upload(fileName, bytes.buffer, { contentType, upsert: true });
   if (uploadError) throw new Error(`图片上传失败: ${uploadError.message}`);
 
-  const { data: signedData, error: signError } = await supabase.storage
-    .from('memory_media')
-    .createSignedUrl(fileName, 60 * 60 * 24 * 365);
-  if (signError) throw new Error(`获取图片链接失败: ${signError.message}`);
-
-  return signedData.signedUrl;
+  return fileName;
 }
 
 export async function getDiaries(userId: string): Promise<MemoryDiary[]> {
@@ -1021,13 +986,7 @@ export async function uploadMemoryMedia(
     .upload(fileName, bytes.buffer, { contentType, upsert: true });
   if (uploadError) throw new Error(`媒体上传失败: ${uploadError.message}`);
 
-  // Private bucket — use createSignedUrl for access
-  const { data: signedData, error: signError } = await supabase.storage
-    .from('memory_media')
-    .createSignedUrl(fileName, 60 * 60 * 24 * 365); // 1 year
-  if (signError) throw new Error(`获取链接失败: ${signError.message}`);
-
-  return signedData.signedUrl;
+  return fileName;
 }
 
 // ═══════════════════════════════════════════
@@ -1365,4 +1324,40 @@ export async function isUserBlocked(blockerId: string, blockedId: string): Promi
     .maybeSingle();
   if (error) throw new Error(`查询屏蔽状态失败: ${error.message}`);
   return !!data;
+}
+
+export type DewormType = 'internal' | 'external' | 'both';
+export interface Deworming {
+  id: string;
+  user_id: string;
+  deworm_type: DewormType;
+  deworm_date: string;
+  next_due_date: string | null;
+  reminder_notification_id: string | null;
+  created_at: string;
+}
+
+export async function addDeworming(userId: string, record: Pick<Deworming, 'deworm_type' | 'deworm_date' | 'next_due_date'>): Promise<Deworming> {
+  const { data, error } = await supabase.from('dewormings')
+    .insert({ ...record, user_id: userId, next_due_date: record.next_due_date || null }).select().single();
+  if (error) throw error;
+  return data as Deworming;
+}
+
+export async function getDewormings(userId: string): Promise<Deworming[]> {
+  const { data, error } = await supabase.from('dewormings').select('*').eq('user_id', userId)
+    .order('deworm_date', { ascending: false }).order('created_at', { ascending: false });
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function setDewormingReminderId(id: string, reminderId: string | null) {
+  const { error } = await supabase.from('dewormings').update({ reminder_notification_id: reminderId })
+    .eq('id', id).select('id').single();
+  if (error) throw error;
+}
+
+export async function deleteDeworming(id: string) {
+  const { error } = await supabase.from('dewormings').delete().eq('id', id);
+  if (error) throw error;
 }

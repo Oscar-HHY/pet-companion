@@ -1,4 +1,4 @@
-import { FunctionsHttpError } from '@supabase/supabase-js';
+import { invoke } from './invokeFunction';
 import { supabase } from './supabaseClient';
 
 export interface AssistantMessage {
@@ -25,26 +25,7 @@ export interface ExtractedMedicalReport {
   raw_text: string;
 }
 
-/** Error carrying the Edge Function's `error` code (e.g. 'daily_limit_reached'). */
-export class AssistantError extends Error {
-  constructor(public code: string) {
-    super(code);
-  }
-}
-
-async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke(name, { body });
-  if (error) {
-    // Non-2xx: the function's JSON body is on error.context, not in `data`.
-    let code = error.message || 'request_failed';
-    if (error instanceof FunctionsHttpError) {
-      const payload = await error.context.json().catch(() => null);
-      if (payload?.error) code = payload.error;
-    }
-    throw new AssistantError(code);
-  }
-  return data as T;
-}
+export { EdgeFunctionError as AssistantError } from './invokeFunction';
 
 export function extractMedicalReport(paths: string[]): Promise<ExtractedMedicalReport> {
   return invoke<ExtractedMedicalReport>('extract-medical-report', { paths });
