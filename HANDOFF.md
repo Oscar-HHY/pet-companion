@@ -3,7 +3,7 @@
 **Last updated:** 2026-12-23 (session 18)
 **Status:** **v1.1.0 (build 5) is LIVE on the App Store** (non-mainland regions). **v1.2.0 (build 7) is code-complete, not uploaded.** It includes all of v1.1.1 (never uploaded; user chose one release for both). v1.1.1's backend is live and compatible with 1.1.0.
 
-**Next step:** 1) deploy `generate-pixel-pet` (pose prompt; blocked by auto mode, needs the user's OK; old clients are unaffected), generate one image per pose to check quality; 2) real-device check; 3) push, update the privacy repo, archive + upload 1.2.0. Ship **before 2027-03-29** (Memory Palace links in 1.1.0 start expiring; commit `582e766` = v1.1.1 can ship alone if needed). Then: multi-pet support.
+**Next step:** 1) ✅ `generate-pixel-pet` v9 (pose prompt) deployed and tested 2026-12-23 (bath pose OK); 2) real-device check (blocked until the user accepts the new Apple Program License Agreement; then rebuild with `-allowProvisioningUpdates`); 3) push, update the privacy repo, archive + upload 1.2.0. Ship **before 2027-03-29** (Memory Palace links in 1.1.0 start expiring; commit `582e766` = v1.1.1 can ship alone if needed). Then: multi-pet support.
 - Any future app change: bump build to **8+** (build numbers can't be reused in ASC), archive → upload → submit.
 - **Reply to the user in Chinese.**
 
