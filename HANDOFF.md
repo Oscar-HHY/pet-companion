@@ -1,10 +1,14 @@
 # Pet Companion (萌宠无忧) — Handoff
 
 **Last updated:** 2026-12-23 (session 18)
-**Status:** **v1.1.0 (build 5) is LIVE on the App Store** (non-mainland regions). **v1.2.0 (build 7) is code-complete, not uploaded.** It includes all of v1.1.1 (never uploaded; user chose one release for both). v1.1.1's backend is live and compatible with 1.1.0.
+**Status:** **v1.1.0 (build 5) is LIVE on the App Store** (non-mainland regions). **v1.2.0 (build 8) is code-complete, not uploaded.** It includes all of v1.1.1 (never uploaded; user chose one release for both). v1.1.1's backend is live and compatible with 1.1.0.
 
-**Next step:** 1) ✅ `generate-pixel-pet` v9 (pose prompt) deployed and tested 2026-12-23 (bath pose OK); 2) real-device check (blocked until the user accepts the new Apple Program License Agreement; then rebuild with `-allowProvisioningUpdates`); 3) push, update the privacy repo, archive + upload 1.2.0. Ship **before 2027-03-29** (Memory Palace links in 1.1.0 start expiring; commit `582e766` = v1.1.1 can ship alone if needed). Then: multi-pet support.
-- Any future app change: bump build to **8+** (build numbers can't be reused in ASC), archive → upload → submit.
+**Next step (continue here):**
+1. **Ask the user, then deploy `generate-pixel-pet`** (MCP; live is v9, repo adds pose `idle` + 140 s timeout). Until then the new "动态" card generates a normal single picture that would be cut into quarters, so deploy BEFORE installing build 8.
+2. **Install build 8 on the iPhone** (it has build 7 now; Apple agreement accepted, App Group signing works): `cd mobile_app/ios && xcodebuild -workspace mobileapp.xcworkspace -scheme mobileapp -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/device -allowProvisioningUpdates -quiet build && xcrun devicectl device install app --device <IPHONE_DEVICE_ID> build/device/Build/Products/Release-iphoneos/mobileapp.app`
+3. User generates 我的宠物 → 创建灵动岛/小组件形象 → 动态, then checks: widget moves, actions change every 10 min, asleep 22:00–07:00, pat, battery; Lock Screen widgets; Dynamic Island pat; reminder at 9:00 with picture; sign-out clears the widget. The user said build 7 "works normally" but did not confirm each item.
+4. After that passes, ask before: push, privacy repo update, archive + upload 1.2.0. Ship **before 2027-03-29** (Memory Palace links in 1.1.0 start expiring; commit `582e766` = v1.1.1 can ship alone if needed). Then: multi-pet support.
+- Any future app change: bump build to **9+** (build numbers can't be reused in ASC), archive → upload → submit.
 - **Reply to the user in Chinese.**
 
 ---
@@ -20,7 +24,7 @@ In Claude Code: `cd ~/Desktop/Pet_Companionship` (this Mac: `~/Desktop/Pet_Compa
 - **Save tokens (user rule, 2026-12-23)**: applies to Claude and Codex. Limits live in `.claude/settings.json`, `.codex/config.toml`, `AGENTS.md`. Batch fixes into one Codex run, print only errors from builds, read line ranges and diffs instead of whole files.
 - **Workflow (user preference)**: Claude writes specs/migrations and reviews; **Codex implements code** via `codex exec -s workspace-write -C ~/Desktop/Pet_Companionship -o <result.md> - < <task.md>` (codex at `~/.npm-global/bin/codex`).
 - **Simulator**: iPhone 17 (`E40E03D2-D13A-489F-945D-F9586AD1FA18`); Metro: `cd mobile_app && npx expo start --clear --port 8081`.
-- **Real device (cable)**: user's iPhone (iPhone17,3) is in the dev provisioning profile and has Developer Mode on. Archive, then `xcrun devicectl device install app --device <id from 'xcrun devicectl list devices'> mobile_app/ios/build/mobileapp.xcarchive/Products/Applications/mobileapp.app`, then `xcrun devicectl device process launch --device <id> com.beichen.petcompanion`.
+- **Real device (cable)**: user's iPhone (iPhone17,3), command in Next step 2. Release builds keep working after unplugging.
 - **Upload without Organizer**: `xcodebuild -exportArchive -archivePath <xcarchive> -exportOptionsPlist <plist: method app-store-connect, destination upload, teamID HW5J57WXQ8, signingStyle automatic> -exportPath <tmp> -allowProvisioningUpdates`.
 - **Credentials not in git**: reviewer password is in `HANDOFF.secrets.local.md` (gitignored, local only).
 
@@ -74,28 +78,19 @@ Main app `ios/mobileapp/Info.plist` **hardcodes `CFBundleVersion`**; the Live Ac
 
 ---
 
-## v1.1.1 (build 6) — done in code, session 18 (2026-12-23)
+v1.1.1 (build 6, deworming reminders etc., inside 1.2.0): details in `HANDOFF_ARCHIVE.md`.
 
-- **Deworming reminders** (Health tab): `dewormings` table, `DewormingSection.tsx`, `utils/deworming.ts`; notification at 9:00 on the due date; shown in the notification sheet; the AI assistant reads them.
-- **Memory Palace links**: new uploads store object paths; `signMemoryMedia` signs for 1 h on display and also accepts the old signed URLs, so rows were NOT converted (1.1.0 still reads them). 3 videos point to the deleted old Supabase project and can't be recovered: the app shows "unavailable".
-- **Hugs/tissues and read state** use RPCs `toggle_post_interaction` / `mark_my_comments_read`. Security advisor warns about them (SECURITY DEFINER callable by signed-in users): intended, they only touch the caller's own id.
-- **Contact info** lives in `user_private_profiles` (owner-only). A trigger moves values that 1.1.0 still writes; 1.1.0 shows the field blank until the user updates.
-- **Pixel avatars** are stored by file name (`companionAvatars.ts`); absolute paths could go stale when an app update moves the container. Localized daily-limit message.
-- About screen reads the version from `app.json`.
-- **Verified**: tsc, deno check, Release simulator build + launch, live API test with the reviewer accounts (RPCs, privacy, media signing, assistant). **Not verified**: tapping through the new UI, real notification delivery on a device.
-- **At release (1.2.0)**: copy `PRIVACY.md` to the `Oscar-HHY/pet-companion-privacy` repo (`privacy.md` + `README.md`) and set its effective date; What's New text is in `APP_STORE_LISTING.md`. Version lives in pbxproj ×4, `Info.plist`, `app.json`, `package.json` + lock.
-
----
-
-## v1.2.0 (build 7) — done in code, session 18 (2026-12-23)
+## v1.2.0 (build 8) — done in code, session 18 (2026-12-23)
 
 - **Widget** `PetWidget.swift` (small, medium, Lock Screen circular + rectangular): pose and mood follow the time of day; medium shows the next vaccination/deworming; tap to pat on iOS 17+.
 - **Shared data**: App Group `group.com.beichen.petcompanion`, folder `PetCompanion/` (`pet.json` + 480 px pictures + `live_` 110 px ones). Written by `petWidget.ts` → native `syncPet` on launch, foreground and data changes; `clearPet` on sign-out. `pets` is already an array for multi-pet.
-- **Live Activity** reads the shared picture (base64 kept only as a fallback), pat button, bigger pet. Continuous animation is not possible (Apple limits updates to ~2 s animations).
+- **Live Activity** reads the shared picture (base64 kept only as a fallback), pat button, bigger pet.
 - Pose-specific generation (walk/bath/play), pet picture attached to reminders, no more "create a profile" flash while the pet profile loads or fails to load.
+- **Animated widget** (small/medium): WidgetKit has no free-running animation, but `Text(date, style: .timer)` ticks each second. `PetLick/PetMeow/PetBreath.ttf` (made by `mobile_app/scripts/make-widget-fonts.py`) draw only the last digit as a square or blank; used as a mask they toggle frame 2. Public APIs only, but an iOS update could break it; the 10-minute action rotation (lick/pose/meow/lick/pose/sleep, asleep 22:00–07:00) still works then. Frames come from one generated 2x2 "idle" sheet (sit, mouth open, lick, asleep), cropped and aligned in `SharedPetStore.writeIdle`; breathing is a local 3% stretch. Lock Screen widgets stay still.
+- **Idle sheet generation takes 50–75 s; two at once hit Supabase's 150 s limit** (546), so the function gives up at 140 s with `upstream_timeout`.
 - **Widget gotcha**: an image with `widgetAccentedRenderingMode(.accentedDesaturated)` inside a `Button(intent:)` label makes taps open the app. Keep the transparent button on top of the picture. The log line "Failed to fetch metadata for …Intent" is harmless.
 - **Release**: the App Group must be registered for both bundle IDs; archiving with `-allowProvisioningUpdates` does it.
-- **Verified in the simulator** with sample pictures: avatar → widget sync, small + medium widgets, pat and reset, Dynamic Island start and pat (timer keeps running). **Not verified**: real device, Lock Screen widgets, tinted Home Screen, reminder delivery with picture, clearing on sign-out, real pose images.
+- **Verified in the simulator** with sample pictures: avatar → widget sync, small + medium widgets, pat and reset, Dynamic Island start and pat (timer keeps running); animated frames, pat while animated, generator screen with the 动态 card. **Not verified**: animation on a real device, sleep breathing, Lock Screen widgets, tinted Home Screen, reminder delivery with picture, clearing on sign-out, real pose images.
 - **Known gaps**: if the app is killed during a companion session, the Live Activity keeps running and the app no longer shows it (starting a new one replaces it). `pets.pixel_avatar_url` is a temporary Ark URL, so avatars are lost on reinstall or a new phone; upload them to Storage (good fit for multi-pet).
 
 **Maintainability (not started):** baseline migration for the core tables (only in local `schema.sql`) + align 7 older migration filenames with the remote versions (don't `db push` until then); CI with tsc/ESLint/RLS tests; install CocoaPods, then align Expo deps (`npx expo install --check`; `expo-file-system` is 55, SDK 54 expects 19); split `PetDatabaseService.ts` by domain and merge its 5 copies of the upload code; split big screens only when touching them.

@@ -62,3 +62,14 @@
 - **S16 (2026-11-14)**: v1.1.0 approved, released by the user, live smoke test passed → v1.1.0 live.
 - **S17 (2026-12-21)**: code review; server-side fixes live without an app release: migration `20261221080837` (profile email always kept empty via trigger, `pixel` usage kind) and `generate-pixel-pet` (10 attempts / rolling 24h, counted before the paid call, so failures count too). Pixel avatars were failing in production because Ark retired `doubao-seedream-5-0-260128` on 2026-11-24; v8 uses `doubao-seedream-5-0-flash-260915` (user chose the cheapest, ~¥0.12/image) and logs upstream errors. User confirmed a real generation works in the live app.
 - **S18 (2026-12-23)**: v1.1.1 (deworming + all to-do items) coded, backend live; v1.2.0 (widget, pat, poses) coded and tested in the simulator; wrap-up routine now includes an ignore check and automatic commits.
+
+## v1.1.1 (build 6) — done in code, session 18 (2026-12-23)
+
+- **Deworming reminders** (Health tab): `dewormings` table, `DewormingSection.tsx`, `utils/deworming.ts`; notification at 9:00 on the due date; shown in the notification sheet; the AI assistant reads them.
+- **Memory Palace links**: new uploads store object paths; `signMemoryMedia` signs for 1 h on display and also accepts the old signed URLs, so rows were NOT converted (1.1.0 still reads them). 3 videos point to the deleted old Supabase project and can't be recovered: the app shows "unavailable".
+- **Hugs/tissues and read state** use RPCs `toggle_post_interaction` / `mark_my_comments_read`. Security advisor warns about them (SECURITY DEFINER callable by signed-in users): intended, they only touch the caller's own id.
+- **Contact info** lives in `user_private_profiles` (owner-only). A trigger moves values that 1.1.0 still writes; 1.1.0 shows the field blank until the user updates.
+- **Pixel avatars** are stored by file name (`companionAvatars.ts`); absolute paths could go stale when an app update moves the container. Localized daily-limit message.
+- About screen reads the version from `app.json`.
+- **Verified**: tsc, deno check, Release simulator build + launch, live API test with the reviewer accounts (RPCs, privacy, media signing, assistant). **Not verified**: tapping through the new UI, real notification delivery on a device.
+- **At release (1.2.0)**: copy `PRIVACY.md` to the `Oscar-HHY/pet-companion-privacy` repo (`privacy.md` + `README.md`) and set its effective date; What's New text is in `APP_STORE_LISTING.md`. Version lives in pbxproj ×4, `Info.plist`, `app.json`, `package.json` + lock.
