@@ -1,3 +1,4 @@
+import { syncDewormingReminders } from '../services/dewormingReminders';
 import React, { createContext, useState, useCallback, useEffect } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -91,7 +92,8 @@ export function BadgeProvider({ children }: { children: React.ReactNode }) {
   // Refresh on mount and when auth changes
   useEffect(() => {
     refreshBadge();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN')) void syncDewormingReminders();
       refreshBadge();
     });
     return () => subscription.unsubscribe();
@@ -111,7 +113,7 @@ export function BadgeProvider({ children }: { children: React.ReactNode }) {
     };
     if (AppState.currentState === 'active') start();
     const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
-      if (next === 'active') { refreshBadge(); start(); } else { stop(); }
+      if (next === 'active') { void syncDewormingReminders(); refreshBadge(); start(); } else { stop(); }
     });
     return () => { stop(); sub.remove(); };
   }, [refreshBadge]);

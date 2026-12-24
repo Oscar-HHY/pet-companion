@@ -150,7 +150,7 @@ Deno.serve(async (req) => {
   //    thinks they're gone but they're still on disk. Better to fail loudly
   //    and let the user retry than to ship half-deletes.
   for (const table of ORPHAN_TABLES) {
-    const { error } = await admin.from(table).delete().eq('user_id', userId);
+    const { error } = await admin.from(table).delete().eq(table === 'pets' ? 'owner_id' : 'user_id', userId);
     if (error) {
       return json(
         {

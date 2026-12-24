@@ -7,7 +7,10 @@ import { syncPetWidget } from './petWidget';
 // ═══════════════════════════════════════════
 
 export interface PetProfile {
-  user_id: string;
+  id: string;
+  owner_id: string;
+  created_at: string;
+  user_id: string | null;
   name: string;
   breed: string;
   age: string;
@@ -19,6 +22,7 @@ export interface PetProfile {
 }
 
 export interface PetActivity {
+  pet_id?: string | null;
   id?: number;
   user_id: string;
   action_type: string;
@@ -27,6 +31,7 @@ export interface PetActivity {
 }
 
 export interface HealthQuestionnaire {
+  pet_id?: string | null;
   id?: string;
   user_id: string;
   symptoms: string;       // DB column: symptoms
@@ -38,6 +43,7 @@ export interface HealthQuestionnaire {
 }
 
 export interface MedicalRecord {
+  pet_id?: string | null;
   id?: string;
   user_id: string;
   clinic_name: string;    // DB column: clinic_name
@@ -53,6 +59,7 @@ export interface MedicalRecord {
 }
 
 export interface Vaccination {
+  pet_id?: string | null;
   id?: string;
   user_id: string;
   vaccine_date: string;   // DB column: vaccine_date
@@ -64,6 +71,7 @@ export interface Vaccination {
 }
 
 export interface WeightRecord {
+  pet_id?: string | null;
   id?: string;
   user_id: string;
   weight: number;         // DB column: weight
@@ -74,31 +82,42 @@ export interface WeightRecord {
 // Pet Profile
 // ═══════════════════════════════════════════
 
+export async function getPets(ownerId: string): Promise<PetProfile[]> {
+  const { data, error } = await supabase.from('pets').select('*')
+    .eq('owner_id', ownerId).order('created_at').order('id');
+  if (error) throw error;
+  return data;
+}
+
 export async function savePetProfile(
   userId: string,
-  profileData: Omit<PetProfile, 'user_id' | 'updated_at'>,
+  petId: string | null,
+  profileData: Omit<PetProfile, 'id' | 'owner_id' | 'created_at' | 'user_id' | 'updated_at'>,
 ): Promise<PetProfile> {
-  const { data, error } = await supabase
-    .from('pets')
-    .upsert(
-      { user_id: userId, ...profileData, updated_at: new Date().toISOString() },
-      { onConflict: 'user_id' },
-    )
+  const values = { ...profileData, updated_at: new Date().toISOString() };
+  const table = supabase.from('pets');
+  const { data, error } = await (petId ? table.update(values).eq('id', petId)
+    : table.insert({ ...values, owner_id: userId }))
     .select()
     .single();
   if (error) throw new Error(`保存失败: ${error.message}`);
   void syncPetWidget();
+  void import('./dewormingReminders').then(m => m.syncDewormingReminders());
   return data as PetProfile;
 }
 
-export async function getPetProfile(userId: string): Promise<PetProfile | null> {
-  const { data, error } = await supabase
-    .from('pets')
-    .select('*')
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (error) throw new Error(`读取失败: ${error.message}`);
-  return data as PetProfile | null;
+export async function deletePet(userId: string, petId: string) {
+  const [vaccines, medical] = await Promise.all([
+    getVaccinations(userId, petId), getMedicalRecords(userId, petId),
+  ]);
+  const { error } = await supabase.rpc('delete_pet', { p_pet_id: petId });
+  if (error) throw error;
+  await Promise.allSettled([
+    import('./dewormingReminders').then(m => m.syncDewormingReminders()),
+    ...vaccines.map(async row => (await import('./notifications')).cancelReminder(row.reminder_notification_id)),
+    deleteMedicalReportImages(medical.flatMap(row => row.report_image_paths ?? [])),
+    import('./companionAvatars').then(module => module.removePetAvatars(petId)),
+  ]);
 }
 
 // ═══════════════════════════════════════════
@@ -107,6 +126,7 @@ export async function getPetProfile(userId: string): Promise<PetProfile | null> 
 
 export async function uploadPetPhoto(
   userId: string,
+  petId: string | null,
   imageUri: string,
 ): Promise<string> {
   const ext = imageUri.split('.').pop() || 'jpg';
@@ -133,11 +153,12 @@ export async function uploadPetPhoto(
     .from('pets')
     .getPublicUrl(fileName);
 
-  // Update photo_url in pets table
-  await supabase
+  if (!petId) return urlData.publicUrl;
+  const { error } = await supabase
     .from('pets')
     .update({ photo_url: urlData.publicUrl, updated_at: new Date().toISOString() })
-    .eq('user_id', userId);
+    .eq('id', petId);
+  if (error) throw error;
 
   return urlData.publicUrl;
 }
@@ -147,13 +168,13 @@ export async function uploadPetPhoto(
 // ═══════════════════════════════════════════
 
 export async function updatePixelAvatarUrl(
-  userId: string,
+  petId: string,
   pixelAvatarUrl: string,
 ): Promise<void> {
   const { error } = await supabase
     .from('pets')
     .update({ pixel_avatar_url: pixelAvatarUrl, updated_at: new Date().toISOString() })
-    .eq('user_id', userId);
+    .eq('id', petId);
   if (error) throw new Error(`保存像素头像失败: ${error.message}`);
 }
 
@@ -165,8 +186,9 @@ export async function addPetActivity(
   userId: string,
   actionType: string,
   durationSeconds?: number,
+  petId?: string,
 ): Promise<PetActivity> {
-  const row: Record<string, unknown> = { user_id: userId, action_type: actionType };
+  const row: Record<string, unknown> = { user_id: userId, ...(petId ? { pet_id: petId } : {}), action_type: actionType };
   if (typeof durationSeconds === 'number' && durationSeconds > 0) {
     row.duration_seconds = durationSeconds;
   }
@@ -176,14 +198,16 @@ export async function addPetActivity(
     .select()
     .single();
   if (error) throw new Error(`记录活动失败: ${error.message}`);
+  void syncPetWidget();
   return data as PetActivity;
 }
 
-export async function getPetActivities(userId: string, limit = 20): Promise<PetActivity[]> {
+export async function getPetActivities(userId: string, limit = 20, petId?: string): Promise<PetActivity[]> {
   const { data, error } = await supabase
     .from('pet_activities')
     .select('*')
     .eq('user_id', userId)
+    .match(petId ? { pet_id: petId } : {})
     .order('created_at', { ascending: false })
     .limit(limit);
   if (error) throw new Error(`读取活动记录失败: ${error.message}`);
@@ -196,6 +220,7 @@ export async function deletePetActivity(activityId: number): Promise<void> {
     .delete()
     .eq('id', activityId);
   if (error) throw new Error(`删除活动失败: ${error.message}`);
+  void syncPetWidget();
 }
 
 // ═══════════════════════════════════════════
@@ -204,22 +229,24 @@ export async function deletePetActivity(activityId: number): Promise<void> {
 
 export async function addHealthQuestionnaire(
   userId: string,
-  data_: Omit<HealthQuestionnaire, 'id' | 'user_id' | 'created_at' | 'updated_at'>,
+  data_: Omit<HealthQuestionnaire, 'pet_id' | 'id' | 'user_id' | 'created_at' | 'updated_at'>,
+  petId?: string,
 ): Promise<HealthQuestionnaire> {
   const { data, error } = await supabase
     .from('health_questionnaires')
-    .insert({ user_id: userId, ...data_ })
+    .insert({ user_id: userId, ...(petId ? { pet_id: petId } : {}), ...data_ })
     .select()
     .single();
   if (error) throw new Error(`保存健康概况失败: ${error.message}`);
   return data as HealthQuestionnaire;
 }
 
-export async function getHealthQuestionnaires(userId: string): Promise<HealthQuestionnaire[]> {
+export async function getHealthQuestionnaires(userId: string, petId?: string): Promise<HealthQuestionnaire[]> {
   const { data, error } = await supabase
     .from('health_questionnaires')
     .select('*')
     .eq('user_id', userId)
+    .match(petId ? { pet_id: petId } : {})
     .order('created_at', { ascending: false });
   if (error) throw new Error(`读取健康概况失败: ${error.message}`);
   return (data ?? []) as HealthQuestionnaire[];
@@ -231,11 +258,12 @@ export async function getHealthQuestionnaires(userId: string): Promise<HealthQue
 
 export async function addMedicalRecord(
   userId: string,
-  record: Omit<MedicalRecord, 'id' | 'user_id' | 'created_at' | 'updated_at'>,
+  record: Omit<MedicalRecord, 'pet_id' | 'id' | 'user_id' | 'created_at' | 'updated_at'>,
+  petId?: string,
 ): Promise<MedicalRecord> {
   const { data, error } = await supabase
     .from('medical_records')
-    .insert({ user_id: userId, ...record })
+    .insert({ user_id: userId, ...(petId ? { pet_id: petId } : {}), ...record })
     .select()
     .single();
   if (error) throw new Error(`保存医疗记录失败: ${error.message}`);
@@ -244,7 +272,7 @@ export async function addMedicalRecord(
 
 export async function updateMedicalRecord(
   recordId: string,
-  updates: Partial<Omit<MedicalRecord, 'id' | 'user_id' | 'created_at'>>,
+  updates: Partial<Omit<MedicalRecord, 'pet_id' | 'id' | 'user_id' | 'created_at'>>,
 ): Promise<MedicalRecord> {
   const { data, error } = await supabase
     .from('medical_records')
@@ -296,11 +324,12 @@ export async function deleteMedicalReportImages(paths: string[]): Promise<void> 
   if (error) throw new Error(`删除病历图片失败: ${error.message}`);
 }
 
-export async function getMedicalRecords(userId: string): Promise<MedicalRecord[]> {
+export async function getMedicalRecords(userId: string, petId?: string): Promise<MedicalRecord[]> {
   const { data, error } = await supabase
     .from('medical_records')
     .select('*')
     .eq('user_id', userId)
+    .match(petId ? { pet_id: petId } : {})
     .order('created_at', { ascending: false });
   if (error) throw new Error(`读取医疗记录失败: ${error.message}`);
   return (data ?? []) as MedicalRecord[];
@@ -312,11 +341,12 @@ export async function getMedicalRecords(userId: string): Promise<MedicalRecord[]
 
 export async function addVaccination(
   userId: string,
-  record: Omit<Vaccination, 'id' | 'user_id' | 'created_at'>,
+  record: Omit<Vaccination, 'pet_id' | 'id' | 'user_id' | 'created_at'>,
+  petId?: string,
 ): Promise<Vaccination> {
   const { data, error } = await supabase
     .from('vaccinations')
-    .insert({ user_id: userId, ...record })
+    .insert({ user_id: userId, ...(petId ? { pet_id: petId } : {}), ...record })
     .select()
     .single();
   if (error) throw new Error(`保存疫苗记录失败: ${error.message}`);
@@ -324,11 +354,12 @@ export async function addVaccination(
   return data as Vaccination;
 }
 
-export async function getVaccinations(userId: string): Promise<Vaccination[]> {
+export async function getVaccinations(userId: string, petId?: string): Promise<Vaccination[]> {
   const { data, error } = await supabase
     .from('vaccinations')
     .select('*')
     .eq('user_id', userId)
+    .match(petId ? { pet_id: petId } : {})
     .order('created_at', { ascending: false });
   if (error) throw new Error(`读取疫苗记录失败: ${error.message}`);
   return (data ?? []) as Vaccination[];
@@ -346,21 +377,22 @@ export async function setVaccinationReminderId(id: string, reminderId: string | 
 // Weight Records
 // ═══════════════════════════════════════════
 
-export async function addWeightRecord(userId: string, weight: number): Promise<WeightRecord> {
+export async function addWeightRecord(userId: string, weight: number, petId?: string): Promise<WeightRecord> {
   const { data, error } = await supabase
     .from('weight_records')
-    .insert({ user_id: userId, weight })
+    .insert({ user_id: userId, ...(petId ? { pet_id: petId } : {}), weight })
     .select()
     .single();
   if (error) throw new Error(`保存体重记录失败: ${error.message}`);
   return data as WeightRecord;
 }
 
-export async function getWeightRecords(userId: string): Promise<WeightRecord[]> {
+export async function getWeightRecords(userId: string, petId?: string): Promise<WeightRecord[]> {
   const { data, error } = await supabase
     .from('weight_records')
     .select('*')
     .eq('user_id', userId)
+    .match(petId ? { pet_id: petId } : {})
     .order('created_at', { ascending: false });
   if (error) throw new Error(`读取体重记录失败: ${error.message}`);
   return (data ?? []) as WeightRecord[];
@@ -1332,6 +1364,7 @@ export async function isUserBlocked(blockerId: string, blockedId: string): Promi
 
 export type DewormType = 'internal' | 'external' | 'both';
 export interface Deworming {
+  pet_id?: string | null;
   id: string;
   user_id: string;
   deworm_type: DewormType;
@@ -1341,25 +1374,20 @@ export interface Deworming {
   created_at: string;
 }
 
-export async function addDeworming(userId: string, record: Pick<Deworming, 'deworm_type' | 'deworm_date' | 'next_due_date'>): Promise<Deworming> {
+export async function addDeworming(userId: string, record: Pick<Deworming, 'deworm_type' | 'deworm_date' | 'next_due_date'>, petId?: string): Promise<Deworming> {
   const { data, error } = await supabase.from('dewormings')
-    .insert({ ...record, user_id: userId, next_due_date: record.next_due_date || null }).select().single();
+    .insert({ ...record, user_id: userId, ...(petId ? { pet_id: petId } : {}), next_due_date: record.next_due_date || null }).select().single();
   if (error) throw error;
   void syncPetWidget();
   return data as Deworming;
 }
 
-export async function getDewormings(userId: string): Promise<Deworming[]> {
+export async function getDewormings(userId: string, petId?: string): Promise<Deworming[]> {
   const { data, error } = await supabase.from('dewormings').select('*').eq('user_id', userId)
+    .match(petId ? { pet_id: petId } : {})
     .order('deworm_date', { ascending: false }).order('created_at', { ascending: false });
   if (error) throw error;
   return data ?? [];
-}
-
-export async function setDewormingReminderId(id: string, reminderId: string | null) {
-  const { error } = await supabase.from('dewormings').update({ reminder_notification_id: reminderId })
-    .eq('id', id).select('id').single();
-  if (error) throw error;
 }
 
 export async function deleteDeworming(id: string) {

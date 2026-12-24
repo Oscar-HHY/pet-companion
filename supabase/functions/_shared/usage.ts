@@ -20,6 +20,21 @@ export async function usedInLast24h(userId: string, kind: UsageKind): Promise<nu
   return count ?? 0;
 }
 
+export async function isUnlimited(userId: string): Promise<boolean> {
+  try {
+    const { data, error } = await admin()
+      .from('ai_unlimited_users')
+      .select('user_id')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    return data !== null;
+  } catch (error) {
+    console.warn(`[usage] allowlist lookup failed: ${(error as { message?: string })?.message ?? error}`);
+    return false;
+  }
+}
+
 export async function recordUsage(userId: string, kind: UsageKind): Promise<void> {
   const { error } = await admin().from('ai_usage_events').insert({ user_id: userId, kind });
   if (error) console.warn(`[usage] record failed: ${error.message}`);

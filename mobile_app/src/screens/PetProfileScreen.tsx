@@ -1,3 +1,7 @@
+import { AffinityCard } from '../components/AffinityCard';
+import { syncPetWidget } from '../services/petWidget';
+import { PetSwitcher } from '../components/PetSwitcher';
+import { usePets, selectPet, refreshPets, lockPetSelection } from '../services/petStore';
 import React, { useState, useCallback, useEffect } from 'react';
 import * as FileSystem from 'expo-file-system/legacy';
 import {
@@ -11,7 +15,7 @@ import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/nativ
 import * as ImagePicker from 'expo-image-picker';
 import PetAvatar, { PetStatus, STATUS_CONFIG, ALL_STATUSES } from '../components/PetAvatar';
 import {
-  savePetProfile, getPetProfile, addPetActivity, getPetActivities, deletePetActivity,
+  savePetProfile, getPets, deletePet, PetProfile, addPetActivity, getPetActivities, deletePetActivity,
   uploadPetPhoto, PetActivity,
 } from '../services/PetDatabaseService';
 import { supabase } from '../services/supabaseClient';
@@ -44,14 +48,35 @@ export default function PetProfileScreen() {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  return <PetProfileContent key={profileUserId} {...{ profileUserId, currentUserId, isOwnPet }} />;
+  const store = usePets();
+  useFocusEffect(useCallback(() => {
+    if (isOwnPet && currentUserId) void refreshPets().catch(console.warn);
+  }, [isOwnPet, currentUserId]));
+  const [visitors, setVisitors] = useState<PetProfile[]>([]);
+  const [localId, setLocalId] = useState('');
+  useEffect(() => {
+    let active = true;
+    if (!isOwnPet && profileUserId) getPets(profileUserId).then(rows => { if (active) setVisitors(rows); }).catch(console.warn);
+    return () => { active = false; };
+  }, [isOwnPet, profileUserId]);
+  const pets = isOwnPet ? store.pets : visitors.filter(p => p.owner_id === profileUserId);
+  const profile = isOwnPet ? store.selectedPet : pets.find(p => p.id === localId) ?? pets.find(p => p.user_id) ?? pets[0];
+  if (isOwnPet && (!store.loaded || store.userId !== currentUserId)) return <ActivityIndicator />;
+  return <PetProfileContent key={profile?.id ?? profileUserId} {...{ profileUserId, currentUserId, isOwnPet, profile, pets }} onSelect={isOwnPet ? selectPet : setLocalId} />;
 }
 
-function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
-  profileUserId: string | null;
-  currentUserId: string | null;
-  isOwnPet: boolean;
+function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pets, onSelect }: {
+  profileUserId: string | null; currentUserId: string | null; isOwnPet: boolean;
+  profile?: PetProfile | null; pets: PetProfile[]; onSelect: (id: string) => void;
 }) {
+  const [creating, setCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const busy = React.useRef(false);
+  const insertedId = React.useRef<string | null>(null);
+  const releaseLock = React.useRef<(() => void) | null>(null);
+  const unlock = () => { releaseLock.current?.(); releaseLock.current = null; };
+  useEffect(() => unlock, []);
+  const petId = creating ? null : profile?.id ?? null;
   const navigation = useNavigation();
   const { themeBackground, isDark, themeTextColor, themeSecondaryText, themeCardBg } = useSettings();
   const t = useT();
@@ -105,7 +130,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
     const id = ++requestId.current;
     setProfileState(state => state === 'loaded' ? state : 'loading');
     try {
-      const profile = await getPetProfile(profileUserId);
+
       if (id !== requestId.current) return;
       if (profile) {
         setPetName(profile.name || '');
@@ -125,37 +150,37 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
       setProfileState(state => state === 'loaded' ? state : 'failed');
       console.warn('[PetProfile]', e.message);
     }
-  }, [profileUserId]);
+  }, [profileUserId, profile]);
 
   const loadActivities = useCallback(async () => {
     if (!profileUserId) return;
     try {
-      const list = await getPetActivities(profileUserId);
+      const list = await getPetActivities(profileUserId, 20, profile?.id);
       setActivities(list);
     } catch (e: any) {
       console.warn('[PetProfile]', e.message);
     }
-  }, [profileUserId]);
+  }, [profileUserId, profile]);
 
   useEffect(() => { loadActivities(); }, [loadActivities]);
 
   // 从 WidgetAssetGenerator 返回时刷新 profile + 像素图映射
   useFocusEffect(useCallback(() => {
-    loadProfile();
+    if (!isEditing) void loadProfile();
     // 头像缓存按 userId 隔离，避免同设备切换账号时读到上一个账号的像素形象
     let active = true;
     setAvatarMap({});
-    if (currentUserId) loadAvatarMap(currentUserId).then(map => {
+    if (currentUserId && isOwnPet) loadAvatarMap(profile?.id ?? currentUserId).then(map => {
       if (active) setAvatarMap({ walk: map.walk ?? null, bath: map.bath ?? null, play: map.play ?? null });
     });
     return () => { active = false; requestId.current++; };
-  }, [loadProfile, currentUserId]));
+  }, [loadProfile, currentUserId, isEditing]));
 
   // pixel_avatar_url 是 OpenAI 临时 URL（1小时过期）
   // 拿到后立刻下载到本地缓存，保证 Live Activity 调用时不会因 URL 过期而失败
   useEffect(() => {
     if (!pixelAvatarUrl) { setLocalAvatarPath(null); return; }
-    const localUri = (FileSystem.cacheDirectory ?? '') + 'companion_pixel_avatar.jpg';
+    const localUri = (FileSystem.cacheDirectory ?? '') + `companion_pixel_${petId ?? currentUserId}.jpg`;
     FileSystem.downloadAsync(pixelAvatarUrl, localUri)
       .then(({ uri }) => setLocalAvatarPath(uri))
       .catch(() => {
@@ -166,7 +191,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([loadProfile(), loadActivities()]);
+    await Promise.all([isOwnPet ? refreshPets().catch(console.warn) : loadProfile(), loadActivities()]);
     setRefreshing(false);
   }, [loadProfile, loadActivities]);
 
@@ -185,8 +210,9 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
       if (!currentUserId) return;
       setUploadingPhoto(true);
       try {
-        const remoteUrl = await uploadPetPhoto(currentUserId, result.assets[0].uri);
+        const remoteUrl = await uploadPetPhoto(currentUserId, petId, result.assets[0].uri);
         setOriginalPhoto(remoteUrl);
+        if (petId) await refreshPets();
       } catch (e: any) {
         Alert.alert(t('pet_photo_upload_fail'), e.message);
       } finally {
@@ -196,6 +222,8 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
   };
 
   const startEditing = () => {
+    if (activeCompanionType || releaseLock.current) return;
+    releaseLock.current = lockPetSelection();
     setDraftName(petName); setDraftBreed(petBreed); setDraftAge(petAge); setDraftBio(petBio);
     setIsEditing(true);
   };
@@ -203,17 +231,43 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
   const handleSave = async () => {
     if (!draftName.trim()) { Alert.alert(t('tip'), t('pet_name_required')); return; }
     const name = draftName.trim(), breed = draftBreed.trim(), age = draftAge.trim(), bio = draftBio.trim();
-    setProfileState('loaded');
-    setPetName(name); setPetBreed(breed); setPetAge(age); setPetBio(bio); setIsEditing(false);
-    if (!currentUserId) return;
+    if (!currentUserId || busy.current || uploadingPhoto) return;
+    busy.current = true;
+    setSaving(true);
     try {
-      await savePetProfile(currentUserId, { name, breed, age, bio, photo_url: originalPhoto, status: petStatus });
-    } catch (e: any) {
-      console.warn('[PetProfile]', e.message);
-    }
+      const saved = await savePetProfile(currentUserId, petId ?? insertedId.current, { name, breed, age, bio, photo_url: originalPhoto, status: petStatus });
+      insertedId.current = saved.id;
+      await refreshPets();
+      unlock();
+      await selectPet(saved.id);
+      setCreating(false);
+      setIsEditing(false);
+    } catch (e: any) { Alert.alert(t('tip'), e.message); }
+    finally { busy.current = false; setSaving(false); }
   };
 
-  const handleCancel = () => setIsEditing(false);
+  const handleCancel = () => { if (!busy.current && !uploadingPhoto) { unlock(); setCreating(false); setIsEditing(false); void loadProfile(); } };
+  const switcher = (isOwnPet || pets.length > 1) && <PetSwitcher pets={pets} selected={profile?.id} onSelect={onSelect}
+    disabled={!!activeCompanionType || saving || isEditing || uploadingPhoto || !!activityLoading}
+    onAdd={isOwnPet ? () => {
+      releaseLock.current = lockPetSelection();
+      insertedId.current = null;
+      setCreating(true); setIsEditing(true); setDraftName(''); setDraftBreed(''); setDraftAge(''); setDraftBio('');
+      setOriginalPhoto(null); setPetStatus('idle');
+    } : undefined} />;
+  const confirmRemoval = () => {
+    if (!profile || !currentUserId || activeCompanionType || busy.current) return;
+    Alert.alert(t('delete_pet'), t('delete_pet_confirm').replace('{pet}', profile.name), [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('delete_pet'), style: 'destructive', onPress: async () => {
+        if (busy.current) return;
+        busy.current = true; setSaving(true);
+        try { await deletePet(currentUserId, profile.id); await refreshPets(); void syncPetWidget(); }
+        catch (e: any) { Alert.alert(t('tip'), e.message); }
+        finally { busy.current = false; setSaving(false); }
+      } },
+    ]);
+  };
 
   const handleLogout = () => {
     Alert.alert(t('pet_logout'), t('pet_logout_confirm'), [
@@ -224,9 +278,10 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
 
   const handleSelectStatus = async (s: PetStatus) => {
     setPetStatus(s); setIsStatusModalVisible(false);
-    if (currentUserId) {
+    if (petId && isOwnPet) {
       try {
-        await supabase.from('pets').update({ status: s, updated_at: new Date().toISOString() }).eq('user_id', currentUserId);
+        await supabase.from('pets').update({ status: s, updated_at: new Date().toISOString() }).eq('id', petId);
+        await refreshPets();
       } catch (e: any) { console.warn('[PetProfile]', e.message); }
     }
   };
@@ -244,6 +299,8 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
     `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
 
   const handleStartCompanion = async (type: ActivityType) => {
+    if (releaseLock.current) return;
+    releaseLock.current = lockPetSelection();
     // 优先：使用该活动类型专属的像素图（用户在形象管理页设置的）
     let avatar = avatarMap[type] || null;
 
@@ -251,7 +308,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
     if (!avatar) avatar = localAvatarPath;
     if (!avatar && pixelAvatarUrl) {
       try {
-        const localUri = (FileSystem.cacheDirectory ?? '') + 'companion_avatar_fallback.jpg';
+        const localUri = (FileSystem.cacheDirectory ?? '') + `companion_fallback_${petId ?? currentUserId}.jpg`;
         const res = await FileSystem.downloadAsync(pixelAvatarUrl, localUri);
         avatar = res.uri;
       } catch {}
@@ -262,6 +319,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
       setActiveCompanionType(type);
       setElapsedSeconds(0);
     } else {
+      unlock();
       Alert.alert(t('companion_start_failed'), result.error ?? t('companion_unknown_error'));
     }
   };
@@ -270,12 +328,13 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
     const finishedType = activeCompanionType;
     const finishedDuration = elapsedSeconds;
     await stopActivity(); // 静默处理，无论成功与否都清除本地状态
+    unlock();
     setActiveCompanionType(null);
     setElapsedSeconds(0);
     // Record the session into pet_activities only if it ran for at least one second
     if (currentUserId && isOwnPet && finishedType && finishedDuration > 0) {
       try {
-        await addPetActivity(currentUserId, finishedType, finishedDuration);
+        await addPetActivity(currentUserId, finishedType, finishedDuration, profile?.id);
         await loadActivities();
       } catch (e: any) {
         console.warn('addCompanionActivity:', e.message);
@@ -287,7 +346,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
     if (!currentUserId || !isOwnPet) return;
     setActivityLoading(actionType);
     try {
-      await addPetActivity(currentUserId, actionType);
+      await addPetActivity(currentUserId, actionType, undefined, profile?.id);
       await loadActivities();
     } catch (e: any) {
       Alert.alert(t('failed'), e.message);
@@ -330,7 +389,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
     );
   }
 
-  const hasProfile = profileState === 'loaded';
+  const hasProfile = !creating && profileState === 'loaded';
 
   const statusModal = (
     <Modal visible={isStatusModalVisible} transparent animationType="slide" onRequestClose={() => setIsStatusModalVisible(false)}>
@@ -371,6 +430,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
   if (!hasProfile && !isEditing) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: themeBackground }]}>
+        {switcher}
         {statusModal}
         <ScrollView
           style={{ flex: 1 }}
@@ -413,9 +473,11 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
   if (isEditing) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: themeBackground }]}>
+        {switcher}
         {statusModal}
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+            {petId && <TouchableOpacity disabled={saving || !!activeCompanionType || uploadingPhoto} onPress={confirmRemoval}><Text style={{ color: '#c33', padding: 12 }}>{t('delete_pet')}</Text></TouchableOpacity>}
             <View style={styles.formHeader}>
               <TouchableOpacity onPress={handleCancel}>
                 <Text style={[styles.formCancel, { color: themeSecondaryText }]}>{t('cancel')}</Text>
@@ -423,7 +485,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
               <Text style={[styles.formTitle, { color: themeTextColor }]}>
                 {hasProfile ? t('pet_edit_profile') : t('pet_create_profile')}
               </Text>
-              <TouchableOpacity onPress={handleSave}>
+              <TouchableOpacity onPress={handleSave} disabled={saving || uploadingPhoto}>
                 <Text style={styles.formSave}>{t('save')}</Text>
               </TouchableOpacity>
             </View>
@@ -464,6 +526,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
   // ─── Profile View ───
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: themeBackground }]}>
+    {switcher}
     {isOwnPet && statusModal}
     <ScrollView
       style={{ flex: 1 }}
@@ -500,6 +563,15 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet }: {
         )}
       </View>
 
+      {isOwnPet && profile && currentUserId && <AffinityCard key={currentUserId + profile.id} userId={currentUserId} petId={profile.id}
+        background={themeCardBg} foreground={themeTextColor} secondary={themeSecondaryText} />}
+      {isOwnPet && profile && (
+        <TouchableOpacity style={[styles.widgetEntry, { backgroundColor: themeCardBg }]}
+          onPress={() => (navigation as any).navigate('PetRecap', { petId: profile.id })}>
+          <MaterialIcons name="calendar-month" size={22} color={colors.primary} />
+          <Text style={[styles.widgetEntryTitle, { color: themeTextColor }]}>{t('recap_title')}</Text>
+        </TouchableOpacity>
+      )}
       {isOwnPet && (
         <TouchableOpacity style={[styles.widgetEntry, { backgroundColor: themeCardBg }]} activeOpacity={0.85} onPress={() => (navigation as any).navigate('WidgetAssetGenerator')}>
           <View style={styles.widgetEntryIcon}>

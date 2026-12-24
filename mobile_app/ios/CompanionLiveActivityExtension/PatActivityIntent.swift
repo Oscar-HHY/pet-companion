@@ -25,9 +25,25 @@ struct PatActivityIntent: LiveActivityIntent {
 
 @available(iOS 17, *)
 struct PatPetIntent: AppIntent {
+    @Parameter(title: "Pet") var petID: String
+    init() {}
+    init(_ id: String) { petID = id }
+
     static var title: LocalizedStringResource = "Pat pet"
-    func perform() async throws -> some IntentResult {
-        UserDefaults(suiteName: "group.com.beichen.petcompanion")?.set(Date().timeIntervalSince1970 + 6, forKey: "patUntil")
+    @MainActor func perform() async throws -> some IntentResult {
+        let defaults = UserDefaults(suiteName: "group.com.beichen.petcompanion")
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd"
+        let ids = petID.hasPrefix("duo_") ? petID.dropFirst(4).split(separator: "_").map(String.init) : [petID]
+        let day = formatter.string(from: Date())
+        for id in ids {
+            let key = "pats_" + id + "_" + day
+            defaults?.set((defaults?.integer(forKey: key) ?? 0) + 1, forKey: key)
+        }
+        defaults?.set(Date().timeIntervalSince1970 + 10, forKey: "patUntil_" + petID)
         WidgetCenter.shared.reloadTimelines(ofKind: "PetWidget")
         return .result()
     }

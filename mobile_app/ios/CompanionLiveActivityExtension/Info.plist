@@ -4,9 +4,16 @@
 <dict>
 	<key>UIAppFonts</key>
 	<array>
-		<string>PetLick.ttf</string>
-		<string>PetMeow.ttf</string>
-		<string>PetBreath.ttf</string>
+		<string>PetOn1of2.ttf</string>
+		<string>PetOn1of5.ttf</string>
+		<string>PetOn2of5.ttf</string>
+		<string>PetOn3of5.ttf</string>
+		<string>PetOn4of5.ttf</string>
+		<string>PetOn1of10.ttf</string>
+		<string>PetOn3of10.ttf</string>
+		<string>PetOn4of10.ttf</string>
+		<string>PetOn6of10.ttf</string>
+		<string>PetOn7of10.ttf</string>
 	</array>
 	<key>NSExtension</key>
 	<dict>

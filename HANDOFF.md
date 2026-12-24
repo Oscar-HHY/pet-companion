@@ -1,13 +1,19 @@
 # Pet Companion (萌宠无忧) — Handoff
 
-**Last updated:** 2026-12-23 (session 18)
-**Status:** **v1.1.0 (build 5) is LIVE on the App Store** (non-mainland regions). **v1.2.0 (build 8) is code-complete, not uploaded.** It includes all of v1.1.1 (never uploaded; user chose one release for both). v1.1.1's backend is live and compatible with 1.1.0.
+**Last updated:** 2026-12-24 (session 19)
+**Status:** **v1.1.0 (build 5) is LIVE on the App Store** (non-mainland regions). **v1.2.0 (build 8) with everything below is code-complete on `feature/multi-pet`, UNCOMMITTED, installed on the user's iPhone 2026-12-24 16:28, not uploaded.** Backend is live and compatible with 1.1.0: migrations `20261224090000`, `20261224120000`, `20261224160000`; `generate-pixel-pet` v14 (`stretch`, `duo`), `pet-recap`.
+- Confirmed by the user on the phone: moving widget, monthly deworming reminder, multi-pet.
+- New since then: (1) one widget per pet (Edit Widget → pet), (2) widget talks about real records, (3) monthly recap (`PetRecapScreen`, `pet-recap`), (4) affinity (`affinity.ts`, `pet_pats`), (5) two pets together (`DuoCard`, pose `duo`, snapshot id `duo_<a>_<b>`), plus pet names no longer cut off in `PetSwitcher`.
 
 **Next step (continue here):**
-1. **Ask the user, then deploy `generate-pixel-pet`** (MCP; live is v9, repo adds pose `idle` + 140 s timeout). Until then the new "动态" card generates a normal single picture that would be cut into quarters, so deploy BEFORE installing build 8.
-2. **Install build 8 on the iPhone** (it has build 7 now; Apple agreement accepted, App Group signing works): `cd mobile_app/ios && xcodebuild -workspace mobileapp.xcworkspace -scheme mobileapp -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/device -allowProvisioningUpdates -quiet build && xcrun devicectl device install app --device <IPHONE_DEVICE_ID> build/device/Build/Products/Release-iphoneos/mobileapp.app`
-3. User generates 我的宠物 → 创建灵动岛/小组件形象 → 动态, then checks: widget moves, actions change every 10 min, asleep 22:00–07:00, pat, battery; Lock Screen widgets; Dynamic Island pat; reminder at 9:00 with picture; sign-out clears the widget. The user said build 7 "works normally" but did not confirm each item.
-4. After that passes, ask before: push, privacy repo update, archive + upload 1.2.0. Ship **before 2027-03-29** (Memory Palace links in 1.1.0 start expiring; commit `582e766` = v1.1.1 can ship alone if needed). Then: multi-pet support.
+1. **User tests the five new features on the iPhone.** Most important: generate one real pair (两只一起). We only used test pictures; the real model's result is unseen. Watch for mixed coats, swapped sides, cut-off parts.
+2. Not verified by us: two pets on the Lock Screen; real AI note, pet switching and Save Image in the recap; battery, memory and reduce motion on a real phone. Simulator checks for two pets passed: small + medium, lick, nose touch, sleep, pat, tinted, English, removal.
+3. Backup schema `backup_20261224` (7 tables + `policies`) is in the live database; it can be dropped **only after the user says yes** (asked twice, no answer).
+4. Ask before: push, privacy repo update (recap sends records to AI, two-pet pictures, stored pat counts), archive + upload. Ship **before 2027-03-29** (Memory Palace links in 1.1.0 start expiring).
+- **Unlimited generation list** (`public.ai_unlimited_users`, server-only): listed accounts skip the 10-per-24h picture limit (chat 30/day and OCR 20/day unchanged). **Add others only when the user names the account**: `insert into public.ai_unlimited_users (user_id) select id from auth.users where email = '<email>';`
+- **Simulator widget tests**: sign with "Apple Development" (ad hoc signing makes the pet choice fail). To see another time of day, boot with `SIMCTL_CHILD_TZ=<zone> xcrun simctl boot <id>`. The simulator's App Group still holds test pets (虎虎, 蓝蓝, 小白): don't open the normal app there with a real account.
+- Device build: `cd mobile_app/ios && xcodebuild -workspace mobileapp.xcworkspace -scheme mobileapp -configuration Release -destination 'generic/platform=iOS' -derivedDataPath ~/Library/Caches/pet-combined-build/dd -allowProvisioningUpdates build`, then `xcrun devicectl device install app --device <IPHONE_DEVICE_ID> <dd>/Build/Products/Release-iphoneos/mobileapp.app`. Never build under `/tmp`.
+- **Widget size limit**: iOS refuses a timeline archive that is too large (13.3 MB refused, 9.4 MB accepted) and shows a grey placeholder. Now 12 entries (2 h): normal rotation 6.2 MB, worst case (all grooming) 8.0 MB, all meow + stretch 4.1 MB. Re-measure (`*.chrono-timeline` files, chronod log "too large timeline archive") before adding frames, bigger pictures or entries.
 - Any future app change: bump build to **9+** (build numbers can't be reused in ASC), archive → upload → submit.
 - **Reply to the user in Chinese.**
 

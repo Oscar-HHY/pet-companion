@@ -1,24 +1,29 @@
+import { IdlePreview } from '../components/IdlePreview';
+import { DuoCard } from '../components/DuoCard';
+import { PetSwitcher } from '../components/PetSwitcher';
+import { usePets, selectPet, refreshPets, lockPetSelection } from '../services/petStore';
+import type { PetProfile } from '../services/PetDatabaseService';
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  View, Text, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, ActivityIndicator,
+  View, Text, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, ActivityIndicator, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
-import { AvatarMap, loadAvatarMap, saveAvatar, deleteAvatar } from '../services/companionAvatars';
+import { AvatarMap, duoId, loadAvatarMap, saveAvatar, deleteAvatar } from '../services/companionAvatars';
 import PetAvatar from '../components/PetAvatar';
 import { EdgeFunctionError } from '../services/invokeFunction';
-import { generatePixelPet } from '../services/SeedreamAPI';
+import { generateDuo, generatePixelPet, generateMotion, supportsMotions, checkMotion } from '../services/SeedreamAPI';
 import { updatePixelAvatarUrl } from '../services/PetDatabaseService';
-import { supabase } from '../services/supabaseClient';
 import { syncPetWidget } from '../services/petWidget';
 import { colors } from '../theme/colors';
 import { useSettings } from '../context/SettingsContext';
 import { useT } from '../i18n';
-import type { AvatarSlot } from '../services/companionAvatars';
+import { motions, type Motion, type AvatarSlot as StoredSlot } from '../services/companionAvatars';
 
 // ── 常量 ──────────────────────────────────────────────────
+type AvatarSlot = Exclude<StoredSlot, Motion>;
 const ACTIVITY_SLOTS: Array<{
   type: AvatarSlot; label: string; emoji: string; color: string;
 }> = [
@@ -28,34 +33,24 @@ const ACTIVITY_SLOTS: Array<{
   { type: 'play', label: '陪玩', emoji: '🎾', color: '#FF9800' },
 ];
 
-const idleSequence = [0, 2, 0, 2, 0, 1, 0, 1, 3, 3];
-
-function IdlePreview({ uri, size, animate = false }: { uri: string; size: number; animate?: boolean }) {
-  const [step, setStep] = useState(0);
-  useEffect(() => {
-    if (!animate) return;
-    const timer = setInterval(() => setStep(index => (index + 1) % idleSequence.length), 1000);
-    return () => clearInterval(timer);
-  }, [animate]);
-  const frame = idleSequence[step];
-  return (
-    <View style={{ width: size, height: size, borderRadius: 12, overflow: 'hidden' }}>
-      <Image source={{ uri }} style={{ position: 'absolute', width: size * 2, height: size * 2,
-        left: -(frame % 2) * size, top: -Math.floor(frame / 2) * size }} />
-    </View>
-  );
-}
-
 export default function WidgetAssetGeneratorScreen({ navigation }: any) {
+  const { selectedPet, pets, userId, loaded } = usePets();
+  if (!loaded) return <ActivityIndicator style={{ flex: 1 }} />;
+  return <Generator key={selectedPet?.id ?? userId} {...{ navigation, pets, selectedPet, userId }} />;
+}
+function Generator({ navigation, pets, selectedPet, userId }: { navigation: any; pets: PetProfile[]; selectedPet: PetProfile | null; userId: string | null }) {
+  const avatarKey = selectedPet?.id ?? userId;
   const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark } = useSettings();
   const t = useT();
 
   const currentUser = useRef<string | null>(null);
-  const [userId, setUserId] = useState<string | null>(null);
+
   const [selectedType, setSelectedType] = useState<AvatarSlot>('walk');
   const [avatarMap, setAvatarMap] = useState<AvatarMap>({});
   const [sourcePhoto, setSourcePhoto] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const busy = useRef(false);
+  const [drawing, setDrawing] = useState<Motion | null>(null);
   const [saving, setSaving] = useState(false);
 
   // 当前选中类型的像素图
@@ -64,24 +59,10 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
   // ── 初始化 ──
   useEffect(() => {
     let active = true;
-    const { data } = supabase.auth.onAuthStateChange((_, session) => {
-      const id = session?.user.id ?? null;
-      if (!active || id === currentUser.current) return;
-      currentUser.current = id;
-      setUserId(null);
-      setAvatarMap({});
-      setSourcePhoto(null);
-      setGenerating(false);
-      setSaving(false);
-      if (id) loadAvatarMap(id).then(map => {
-        if (active && currentUser.current === id) {
-          setAvatarMap(map);
-          setUserId(id);
-        }
-      });
-    });
-    return () => { active = false; currentUser.current = null; data.subscription.unsubscribe(); };
-  }, []);
+    currentUser.current = userId;
+    if (avatarKey) loadAvatarMap(avatarKey).then(map => { if (active) setAvatarMap(map); });
+    return () => { active = false; currentUser.current = null; };
+  }, [avatarKey, userId]);
 
   // ── 选择照片 ──
   const pickImage = async () => {
@@ -99,19 +80,48 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
   };
 
   // ── AI 生成 + 保存到对应活动类型 ──
-  const handleGenerate = async () => {
-    if (!sourcePhoto || !userId) return;
+  const handleGenerate = async (only?: Motion) => {
+    if (busy.current || !userId || !(only ? avatarMap.idle : sourcePhoto)) return;
+    busy.current = true;
+    let idleSaved = false;
+    const release = lockPetSelection();
     setGenerating(true);
     try {
-      const result = await generatePixelPet(sourcePhoto, selectedType);
+      let idle = avatarMap.idle;
+      if (!only && sourcePhoto) {
+        const result = await generatePixelPet(sourcePhoto, selectedType);
 
-      if (currentUser.current !== userId) return;
-      const newMap = await saveAvatar(userId, selectedType, result.imageUrl);
-      if (currentUser.current !== userId) return;
-      setAvatarMap(newMap);
+        if (currentUser.current !== userId) return;
+        const newMap = await saveAvatar(avatarKey ?? userId, selectedType, result.imageUrl);
+        if (currentUser.current !== userId) return;
+        setAvatarMap(newMap);
 
-      // 同时更新 Supabase（兼容旧逻辑）
-      if (selectedType !== 'idle') await updatePixelAvatarUrl(userId, result.imageUrl).catch(() => {});
+        // 同时更新 Supabase（兼容旧逻辑）
+        if (selectedPet && selectedType !== 'idle') {
+          await updatePixelAvatarUrl(selectedPet.id, result.imageUrl).catch(console.warn);
+          await refreshPets().catch(console.warn);
+        }
+
+        idle = newMap.idle;
+        idleSaved = selectedType === 'idle';
+      }
+      if (selectedType === 'idle' && idle && supportsMotions) {
+        for (const motion of only ? [only] : motions) {
+          setDrawing(motion);
+          const result = await generateMotion(idle, motion);
+          if (currentUser.current !== userId) return;
+          let map = await saveAvatar(avatarKey ?? userId, motion, result.imageUrl);
+          const valid = await checkMotion(map[motion]!, motion);
+          if (currentUser.current !== userId) return;
+          if (!valid) {
+            map = await deleteAvatar(avatarKey ?? userId, motion);
+            if (currentUser.current === userId) setAvatarMap(map);
+            throw new Error(`widget_${motion}_invalid`);
+          }
+          if (currentUser.current !== userId) return;
+          setAvatarMap(map);
+        }
+      }
 
       void syncPetWidget();
       Alert.alert(
@@ -119,12 +129,40 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
         selectedType === 'idle' ? t('widget_idle_success') : t('widget_manager_generate_body').replace('{label}', t(`companion_${selectedType}`)),
       );
     } catch (e: any) {
-      Alert.alert(t('widget_generate_fail'), e instanceof EdgeFunctionError && e.code === 'daily_limit_reached'
-        ? t('widget_generate_limit') : t('widget_retry'));
+      if (currentUser.current !== userId) return;
+      void syncPetWidget();
+      const reason = e instanceof EdgeFunctionError && e.code === 'daily_limit_reached'
+        ? t('widget_generate_limit') : t(motions.some(motion => e?.message === `widget_${motion}_invalid`) ? e.message : 'widget_retry');
+      Alert.alert(t('widget_generate_fail'), idleSaved ? reason + '\n' + t('widget_motion_later') : reason);
     } finally {
-      if (currentUser.current === userId) setGenerating(false);
+      busy.current = false;
+      release();
+      if (currentUser.current === userId) { setGenerating(false); setDrawing(null); }
     }
   };
+
+  async function handleDuo(partner: PetProfile, idle: string, partnerIdle: string) {
+    if (busy.current || !selectedPet || !userId || currentUser.current !== userId) return;
+    busy.current = true;
+    const release = lockPetSelection();
+    setGenerating(true);
+    try {
+      const { imageUrl } = await generateDuo(idle, partnerIdle);
+      if (currentUser.current !== userId) return;
+      const map = await saveAvatar(duoId(selectedPet.id, partner.id), 'idle', imageUrl);
+      if (currentUser.current !== userId) return;
+      void syncPetWidget();
+      Alert.alert(t('widget_manager_generate_success'), t('widget_duo_success').replace('{pair}', () => selectedPet.name + ' & ' + partner.name));
+      return map.idle;
+    } catch (error) {
+      if (currentUser.current === userId) Alert.alert(t('widget_generate_fail'),
+        t(error instanceof EdgeFunctionError && error.code === 'daily_limit_reached' ? 'widget_generate_limit' : 'widget_retry'));
+    } finally {
+      busy.current = false;
+      release();
+      if (currentUser.current === userId) setGenerating(false);
+    }
+  }
 
   // ── 下载到相册 ──
   const handleDownload = async () => {
@@ -154,7 +192,7 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
         text: t('widget_manager_action_remove'), style: 'destructive', onPress: async () => {
           if (!userId || currentUser.current !== userId) return;
           try {
-            const map = await deleteAvatar(userId, selectedType);
+            const map = await deleteAvatar(avatarKey ?? userId, selectedType);
             void syncPetWidget();
             if (currentUser.current === userId) setAvatarMap(map);
           } catch {
@@ -170,6 +208,10 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: themeBackground }]}>
+      {pets.length > 1 && <PetSwitcher pets={pets} selected={selectedPet?.id} onSelect={selectPet} />}
+      {pets.length > 1 && Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 17 && (
+        <Text style={{ fontSize: 12, color: themeSecondaryText, marginHorizontal: 16 }}>{t('widget_choose_pet_hint')}</Text>
+      )}
       <ScrollView contentContainerStyle={styles.content}>
         {/* Header */}
         <View style={styles.header}>
@@ -242,8 +284,8 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
             {generating ? (
               <View style={styles.placeholder}>
                 <ActivityIndicator size="large" color={colors.primary} />
-                <Text style={[styles.placeholderTitle, { color: themeTextColor }]}>{t(selectedType === 'idle' ? 'widget_idle_generating' : 'widget_generating')}</Text>
-                <Text style={[styles.placeholderDesc, { color: themeSecondaryText }]}>{t(selectedType === 'idle' ? 'widget_idle_wait' : 'widget_generating_desc')}</Text>
+                <Text style={[styles.placeholderTitle, { color: themeTextColor }]}>{t(drawing ? `widget_${drawing}_wait` : selectedType === 'idle' ? 'widget_idle_generating' : 'widget_generating')}</Text>
+                {!drawing && <Text style={[styles.placeholderDesc, { color: themeSecondaryText }]}>{t(selectedType === 'idle' ? 'widget_idle_wait' : 'widget_generating_desc')}</Text>}
               </View>
             ) : currentAvatar && selectedType === 'idle' ? (
               <IdlePreview uri={currentAvatar} size={180} animate />
@@ -285,7 +327,7 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
           <TouchableOpacity
             style={[styles.generateButton, (!sourcePhoto || generating) && styles.disabledButton]}
             activeOpacity={0.85}
-            onPress={handleGenerate}
+            onPress={() => handleGenerate()}
             disabled={!sourcePhoto || generating}
           >
             <MaterialIcons name="auto-awesome" size={20} color="#fff" />
@@ -293,6 +335,12 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
               {generating ? t('widget_generating_btn') : currentAvatar ? t('widget_manager_regenerate_btn') : t('widget_generate')}
             </Text>
           </TouchableOpacity>
+
+          {selectedType === 'idle' && currentAvatar && supportsMotions && motions.map(motion => (
+            <TouchableOpacity key={motion} style={styles.uploadButton} disabled={generating} onPress={() => handleGenerate(motion)}>
+              <Text style={styles.uploadButtonText}>{t(avatarMap[motion] ? `widget_${motion}_redraw` : `widget_${motion}_add`)}</Text>
+            </TouchableOpacity>
+          ))}
 
           {currentAvatar && !generating && (
             <>
@@ -311,6 +359,11 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
             </>
           )}
         </View>
+
+        {selectedType === 'idle' && pets.length > 1 && selectedPet && supportsMotions && (
+          <DuoCard {...{ pets, selectedPet, avatarMap, generating, themeTextColor, themeSecondaryText, themeCardBg }}
+            onGenerate={handleDuo} canRemove={() => !!userId && currentUser.current === userId && !busy.current} />
+        )}
 
         {/* Tips */}
         <View style={[styles.tipsCard, { backgroundColor: themeCardBg }]}>

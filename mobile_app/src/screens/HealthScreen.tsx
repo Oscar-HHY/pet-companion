@@ -1,3 +1,6 @@
+import { PetSwitcher } from '../components/PetSwitcher';
+import { usePets, selectPet } from '../services/petStore';
+import type { PetProfile } from '../services/PetDatabaseService';
 import React, { useState, useCallback, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet,
@@ -10,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { supabase } from '../services/supabaseClient';
 import {
-  getPetProfile, Deworming, getDewormings,
+  Deworming, getDewormings,
   addHealthQuestionnaire, getHealthQuestionnaires, deleteHealthQuestionnaire, HealthQuestionnaire,
   addMedicalRecord, updateMedicalRecord, getMedicalRecords, deleteMedicalRecord, MedicalRecord,
   addVaccination, getVaccinations, deleteVaccination, setVaccinationReminderId, Vaccination,
@@ -50,11 +53,18 @@ function diffDays(dateStr: string, now: Date): number {
 }
 
 export default function HealthScreen() {
+  const { selectedPet, pets, loaded, userId } = usePets();
+  if (!loaded) return <ActivityIndicator style={{ flex: 1 }} />;
+  return <HealthContent key={selectedPet?.id ?? userId} {...{ selectedPet, pets, userId }} />;
+}
+
+function HealthContent({ selectedPet, pets, userId }: { selectedPet: PetProfile | null; pets: PetProfile[]; userId: string | null }) {
+  const petId = selectedPet?.id;
   const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg } = useSettings();
   const t = useT();
 
   const [refreshing, setRefreshing] = useState(false);
-  const [userId, setUserId] = useState<string | null>(null);
+
   const [petName, setPetName] = useState('');
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({ health: true, medical: false, vaccine: false, weight: false });
   const [healthList, setHealthList] = useState<HealthQuestionnaire[]>([]);
@@ -92,19 +102,18 @@ export default function HealthScreen() {
   const [vNextDate, setVNextDate] = useState('');
   const [wValue, setWValue] = useState('');
 
-  useEffect(() => { supabase.auth.getUser().then(({ data: { user } }) => { if (user) setUserId(user.id); }); }, []);
 
   const loadAll = useCallback(async () => {
     if (!userId) return;
     try {
-      const [profile, h, m, v, w, d] = await Promise.all([getPetProfile(userId), getHealthQuestionnaires(userId), getMedicalRecords(userId), getVaccinations(userId), getWeightRecords(userId),
-        getDewormings(userId).catch(error => { console.warn('[Health] dewormings', error.message); return null; }),
+      const [profile, h, m, v, w, d] = await Promise.all([selectedPet, getHealthQuestionnaires(userId, petId), getMedicalRecords(userId, petId), getVaccinations(userId, petId), getWeightRecords(userId, petId),
+        getDewormings(userId, petId).catch(error => { console.warn('[Health] dewormings', error.message); return null; }),
       ]);
       if (profile) setPetName(profile.name || '');
       setHealthList(h); setMedicalList(m); setVaccineList(v); setWeightList(w);
       if (d) setDewormings(d);
     } catch (e: any) { console.warn('[Health]', e.message); }
-  }, [userId]);
+  }, [userId, selectedPet]);
 
   useEffect(() => { loadAll(); }, [loadAll]);
   const onRefresh = useCallback(async () => { setRefreshing(true); await loadAll(); setRefreshing(false); }, [loadAll]);
@@ -115,7 +124,7 @@ export default function HealthScreen() {
     if (!userId) return;
     if (!hSymptom.trim()) { Alert.alert(t('tip'), t('health_symptom_required')); return; }
     setSaving(true);
-    try { await addHealthQuestionnaire(userId, { symptoms: hSymptom.trim(), severity: hSeverity.trim(), duration: hDuration.trim(), treatment_status: hTreatment.trim() }); setHealthModalVisible(false); await loadAll(); }
+    try { await addHealthQuestionnaire(userId, { symptoms: hSymptom.trim(), severity: hSeverity.trim(), duration: hDuration.trim(), treatment_status: hTreatment.trim() }, petId); setHealthModalVisible(false); await loadAll(); }
     catch (e: any) { Alert.alert(t('health_save_fail'), e.message); } finally { setSaving(false); }
   };
 
@@ -209,7 +218,7 @@ export default function HealthScreen() {
       visit_date: mVisitDate || null, report_image_paths: mImagePaths, report_ocr_text: mOcrText.trim() || null,
     };
     try {
-      if (mEditingId) await updateMedicalRecord(mEditingId, payload); else await addMedicalRecord(userId, payload);
+      if (mEditingId) await updateMedicalRecord(mEditingId, payload); else await addMedicalRecord(userId, payload, petId);
       // Photos removed in the editor (previously saved or uploaded just now) are no longer referenced.
       const orphaned = [...mOriginalPaths, ...mUploadedPaths].filter((p) => !mImagePaths.includes(p));
       deleteMedicalReportImages(orphaned).catch((e) => console.warn('[Health] cleanup:', e.message));
@@ -236,9 +245,9 @@ export default function HealthScreen() {
     if (vNextDate && vNextDate.length !== 10) { Alert.alert(t('tip'), t('health_vaccine_date_format_err')); return; }
     setSaving(true);
     try {
-      const saved = await addVaccination(userId, { vaccine_name: vName.trim() || null, vaccine_date: vDate, dose_number: vDoseNumber.trim(), next_due_date: vNextDate || '' });
+      const saved = await addVaccination(userId, { vaccine_name: vName.trim() || null, vaccine_date: vDate, dose_number: vDoseNumber.trim(), next_due_date: vNextDate || '' }, petId);
       if (vNextDate && saved.id) {
-        const reminderId = await scheduleVaccinationReminder({
+        const reminderId = await scheduleVaccinationReminder({ pet: selectedPet,
           petName: petName,
           doseNumber: vDoseNumber.trim(),
           nextDueDate: vNextDate,
@@ -273,7 +282,7 @@ export default function HealthScreen() {
     if (!userId) return; const num = parseFloat(wValue);
     if (isNaN(num) || num <= 0) { Alert.alert(t('tip'), t('health_weight_invalid')); return; }
     setSaving(true);
-    try { await addWeightRecord(userId, parseFloat(num.toFixed(2))); setWeightModalVisible(false); await loadAll(); }
+    try { await addWeightRecord(userId, parseFloat(num.toFixed(2)), petId); setWeightModalVisible(false); await loadAll(); }
     catch (e: any) { Alert.alert(t('health_save_fail'), e.message); } finally { setSaving(false); }
   };
 
@@ -301,6 +310,7 @@ export default function HealthScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: themeBackground }]}>
+      {pets.length > 1 && <PetSwitcher pets={pets} selected={petId} onSelect={selectPet} />}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
@@ -382,7 +392,7 @@ export default function HealthScreen() {
                   onPress={async () => {
                     const ok = await scheduleTestReminder(
                       t('health_vaccine_reminder_title'),
-                      t('health_vaccine_reminder_body').replace('{pet}', petName || 'pet').replace('{dose}', 'TEST'),
+                      t('health_vaccine_reminder_body').replace('{pet}', petName || 'pet').replace('{dose}', 'TEST'), selectedPet,
                     );
                     Alert.alert(ok ? 'Scheduled' : 'Permission denied', ok ? 'Notification will fire in ~15 seconds. Lock or background the app to see the banner.' : 'Open Settings → Pet Companion → Notifications to enable.');
                   }}
@@ -422,7 +432,7 @@ export default function HealthScreen() {
           )}
         </View>
 
-        <DewormingSection userId={userId} petName={petName} records={dewormings} refresh={loadAll} confirmDelete={confirmDelete}
+        <DewormingSection pet={selectedPet} userId={userId} petName={petName} records={dewormings} refresh={loadAll} confirmDelete={confirmDelete}
           formatDateInput={formatDateInput} styles={styles} expanded={expandedSections.deworming}
           header={open => <SectionHeader title={t('dew_title')} icon="pest-control" sectionKey="deworming" onAdd={open} />} />
 

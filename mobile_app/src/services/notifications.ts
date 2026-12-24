@@ -6,7 +6,7 @@ import * as Notifications from 'expo-notifications';
 import * as FileSystem from 'expo-file-system/legacy';
 import { supabase } from './supabaseClient';
 import { loadAvatarMap } from './companionAvatars';
-import { getPetProfile } from './PetDatabaseService';
+import type { PetProfile } from './PetDatabaseService';
 import { Platform } from 'react-native';
 import { reminderTime } from '../utils/deworming';
 
@@ -37,6 +37,7 @@ export async function ensureNotificationPermission(): Promise<boolean> {
 }
 
 export interface VaccinationReminderInput {
+  pet: PetProfile | null;
   petName: string;
   doseNumber: string;
   nextDueDate: string; // 'YYYY-MM-DD'
@@ -57,14 +58,13 @@ export async function scheduleVaccinationReminder(
     .replace('{pet}', input.petName || 'pet')
     .replace('{dose}', input.doseNumber || '?');
 
-  return scheduleDueReminder(input.nextDueDate, input.titleTemplate, body, 'vaccination');
+  return scheduleDueReminder(input.nextDueDate, input.titleTemplate, body, 'vaccination', input.pet);
 }
 
-export function scheduleDewormingReminder(nextDueDate: string, title: string, body: string) {
-  return scheduleDueReminder(nextDueDate, title, body, 'deworming');
-}
+// Expo's iOS bridge reads uri, while its TypeScript attachment type requires url.
+const attachment = (uri: string) => ({ identifier: 'pet', uri, url: uri, type: null });
 
-async function scheduleDueReminder(nextDueDate: string, title: string, body: string, kind: 'vaccination' | 'deworming') {
+async function scheduleDueReminder(nextDueDate: string, title: string, body: string, kind: 'vaccination', profile: PetProfile | null) {
   const ok = await ensureNotificationPermission();
   if (!ok) return null;
 
@@ -75,41 +75,74 @@ async function scheduleDueReminder(nextDueDate: string, title: string, body: str
 
   // Local 9:00 AM on the due date.
   const fireAt = reminderTime(nextDueDate);
-  if (fireAt.getTime() <= Date.now() + (kind === 'vaccination' ? 60_000 : 0)) return null; // past or imminent — skip
+  if (fireAt.getTime() <= Date.now() + 60_000) return null; // past or imminent — skip
 
-  // Expo's iOS bridge reads uri, while its TypeScript attachment type requires url.
-  const attachment = (uri: string) => ({ identifier: 'pet', uri, url: uri, type: null });
+  const picture = await reminderPicture(profile);
+  try {
+    return await scheduleWithPicture(nextDueDate, title, body, kind, picture);
+  } catch (error) {
+    console.warn('[notifications] schedule failed', error);
+    return null;
+  } finally {
+    await releasePicture(picture);
+  }
+}
+
+const picturePath = () => FileSystem.cacheDirectory + `reminder_${Date.now()}_${Math.random().toString(36).slice(2)}.jpg`;
+export async function releasePicture(path?: string) {
+  if (path) await FileSystem.deleteAsync(path, { idempotent: true }).catch(() => {});
+}
+
+export async function reminderPicture(profile: PetProfile | null) {
+  if (Platform.OS !== 'ios' || !FileSystem.cacheDirectory) return;
+  const path = picturePath();
+  try {
+    const key = profile?.id ?? (await supabase.auth.getSession()).data.session?.user.id;
+    if (!key) return;
+    const { walk, bath, play } = await loadAvatarMap(key);
+    const source = walk || bath || play || profile?.pixel_avatar_url || profile?.photo_url;
+    if (!source) return;
+    if (source.startsWith('file:')) await FileSystem.copyAsync({ from: source, to: path });
+    else if ((await FileSystem.downloadAsync(source, path)).status !== 200) throw new Error('Unavailable picture');
+    return path;
+  } catch {
+    await releasePicture(path);
+  }
+}
+
+export async function scheduleWithPicture(nextDueDate: string, title: string, body: string, kind: 'vaccination' | 'deworming', source?: string, identifier?: string, pictureVersion?: string) {
   const schedule = (picture?: string) => Notifications.scheduleNotificationAsync({
+    identifier,
     content: {
       title, body, sound: Platform.OS === 'ios' ? 'default' : undefined,
-      data: { kind, nextDueDate },
+      data: { kind, nextDueDate, ...(pictureVersion && { pictureVersion }) },
       attachments: picture ? [attachment(picture)] : undefined,
     },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: fireAt },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: reminderTime(nextDueDate) },
   });
-  if (Platform.OS === 'ios' && FileSystem.cacheDirectory) {
-    const copy = FileSystem.cacheDirectory + `reminder_${Date.now()}_${Math.random().toString(36).slice(2)}.jpg`;
+  if (source) {
+    const copy = picturePath();
     try {
-      const id = (await supabase.auth.getSession()).data.session?.user.id;
-      if (id) {
-        const { walk, bath, play } = await loadAvatarMap(id);
-        const local = walk || bath || play;
-        const profile = local ? null : await getPetProfile(id);
-        const source = local || profile?.pixel_avatar_url || profile?.photo_url;
-        if (source) {
-          if (source.startsWith('file:')) await FileSystem.copyAsync({ from: source, to: copy });
-          else if ((await FileSystem.downloadAsync(source, copy)).status !== 200) throw new Error('Unavailable picture');
-          return await schedule(copy);
-        }
-      }
-    } catch { /* Keep the reminder when the picture is unavailable. */ }
-    finally { await FileSystem.deleteAsync(copy, { idempotent: true }).catch(() => {}); }
+      await FileSystem.copyAsync({ from: source, to: copy });
+      return await schedule(copy);
+    } catch { /* Retry without the attachment. */ }
+    finally { await releasePicture(copy); }
   }
+  return schedule();
+}
+
+async function scheduleWithPetPicture(profile: PetProfile | null, schedule: (picture?: string) => Promise<string>) {
+  const picture = await reminderPicture(profile);
   try {
+    if (picture) {
+      try { return await schedule(picture); } catch { /* Retry without the picture. */ }
+    }
     return await schedule();
-  } catch (e) {
-    console.warn('[notifications] schedule failed:', (e as Error).message);
+  } catch (error) {
+    console.warn('[notifications] schedule failed', error);
     return null;
+  } finally {
+    await releasePicture(picture);
   }
 }
 
@@ -129,19 +162,18 @@ export async function cancelReminder(notificationId: string | null | undefined):
  * prompt + lock-screen alert path without waiting until 9 AM tomorrow.
  * Returns true if scheduled, false if permission denied.
  */
-export async function scheduleTestReminder(title: string, body: string): Promise<boolean> {
+export async function scheduleTestReminder(title: string, body: string, pet: PetProfile | null): Promise<boolean> {
   const ok = await ensureNotificationPermission();
   if (!ok) return false;
   try {
-    await Notifications.scheduleNotificationAsync({
-      content: { title, body, sound: Platform.OS === 'ios' ? 'default' : undefined },
+    return !!await scheduleWithPetPicture(pet, picture => Notifications.scheduleNotificationAsync({
+      content: { title, body, attachments: picture ? [attachment(picture)] : undefined, sound: Platform.OS === 'ios' ? 'default' : undefined },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
         seconds: 15,
         repeats: false,
       },
-    });
-    return true;
+    }));
   } catch (e) {
     console.warn('[notifications] test schedule failed:', (e as Error).message);
     return false;

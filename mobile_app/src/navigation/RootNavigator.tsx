@@ -11,6 +11,7 @@ import RegisterScreen from '../screens/RegisterScreen';
 import AppStoreScreen from '../screens/AppStoreScreen';
 import WidgetAssetGeneratorScreen from '../screens/WidgetAssetGeneratorScreen';
 import UserProfileScreen from '../screens/UserProfileScreen';
+import PetRecapScreen from '../screens/PetRecapScreen';
 import PetProfileScreen from '../screens/PetProfileScreen';
 import ChatDetailScreen from '../screens/ChatDetailScreen';
 import SettingsScreen from '../screens/SettingsScreen';
@@ -32,6 +33,7 @@ export type RootStackParamList = {
   PetAssistant: undefined;
   /** Stack screen for viewing OTHER users' profiles (on top of tabs) */
   UserProfileView: { targetUserId: string };
+  PetRecap: { petId: string };
   /** Stack screen for viewing OTHER users' pets (on top of tabs) */
   PetProfileView: { targetUserId: string };
   /** Chat detail screen */
@@ -101,6 +103,7 @@ export default function RootNavigator() {
             <Stack.Screen name="About" component={AboutScreen} />
             <Stack.Screen name="PetAssistant" component={PetAssistantScreen} />
             <Stack.Screen name="UserProfileView" component={UserProfileScreen} />
+            <Stack.Screen name="PetRecap" component={PetRecapScreen} />
             <Stack.Screen name="PetProfileView" component={PetProfileScreen} />
             <Stack.Screen name="ChatDetail" component={ChatDetailScreen} />
           </>

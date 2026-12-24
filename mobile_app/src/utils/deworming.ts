@@ -51,3 +51,20 @@ export function activeDueRecords(list: Deworming[]) {
   return list.filter((row): row is Deworming & { next_due_date: string } =>
     !!row.next_due_date && !list.some(other => supersedes(other, row)));
 }
+
+export function reminderDates(row: Pick<Deworming, 'deworm_date' | 'next_due_date'>, now = new Date(), count = 12): string[] {
+  const due = row.next_due_date;
+  if (!due || !isValidDate(due)) return [];
+  const interval = [1, 2, 3, 6].find(n => addMonths(row.deworm_date, n) === due);
+  const anchor = interval ? row.deworm_date : due;
+  const [year, month] = anchor.split('-').map(Number);
+  const elapsed = (now.getFullYear() - year) * 12 + now.getMonth() + 1 - month;
+  const step = interval ?? 1;
+  const dates: string[] = [];
+  for (let k = Math.max(interval ? 1 : 0, Math.floor(elapsed / step)); dates.length < count; k++) {
+    const date = addMonths(anchor, k * step);
+    if (!isValidDate(date)) break;
+    if (reminderTime(date) > now) dates.push(date);
+  }
+  return dates;
+}

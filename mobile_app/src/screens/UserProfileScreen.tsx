@@ -1,3 +1,4 @@
+import { usePets } from '../services/petStore';
 import React, { useState, useEffect, useCallback, useContext } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, Image,
@@ -483,6 +484,8 @@ export default function UserProfileScreen() {
     navigation.push('UserProfileView', { targetUserId: visitorId });
   };
 
+  const { pets } = usePets();
+  const petLabel = (id?: string | null) => pets.length > 1 ? (pets.find(p => p.id === id)?.name ?? '') + ' · ' : '';
   const openNotifications = async () => {
     setNotifModalVisible(true);
     try {
@@ -491,7 +494,7 @@ export default function UserProfileScreen() {
         getUnreadComments(currentUserId),
         getVaccinations(currentUserId).catch(() => [] as Vaccination[]),
       ]);
-      setDueDewormings(activeDueRecords(dewormings).filter(row => daysUntil(row.next_due_date) <= 14)
+      setDueDewormings(Array.from(new Set(dewormings.map(r => r.pet_id))).flatMap(id => activeDueRecords(dewormings.filter(r => r.pet_id === id))).filter(row => daysUntil(row.next_due_date) <= 14)
         .sort((a, b) => a.next_due_date.localeCompare(b.next_due_date)));
       setUnreadComments(comments);
 
@@ -499,7 +502,7 @@ export default function UserProfileScreen() {
       // sorted overdue → due today → upcoming.
       const now = Date.now();
       const horizonMs = 14 * 24 * 60 * 60 * 1000;
-      const upcoming = currentVaccinations(vaccs)
+      const upcoming = Array.from(new Set(vaccs.map(r => r.pet_id))).flatMap(id => currentVaccinations(vaccs.filter(r => r.pet_id === id)))
         .filter((v) => {
           if (!v.next_due_date) return false;
           const due = new Date(v.next_due_date).getTime();
@@ -614,7 +617,7 @@ export default function UserProfileScreen() {
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.visitorName, { color: themeTextColor }]}>
-                          {label} · {t('health_vaccine_dose_prefix')}{v.dose_number || '?'}{t('health_vaccine_dose_suffix')}
+                          {petLabel(v.pet_id)}{label} · {t('health_vaccine_dose_prefix')}{v.dose_number || '?'}{t('health_vaccine_dose_suffix')}
                         </Text>
                         <Text style={[styles.visitorTime, { color: themeSecondaryText }]}>
                           {t('health_vaccine_next_prefix')}{v.next_due_date}
@@ -641,7 +644,7 @@ export default function UserProfileScreen() {
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.visitorName, { color: themeTextColor }]}>
-                          {label} · {t('dew_title')} · {t('dew_' + v.deworm_type)}
+                          {petLabel(v.pet_id)}{label} · {t('dew_title')} · {t('dew_' + v.deworm_type)}
                         </Text>
                         <Text style={[styles.visitorTime, { color: themeSecondaryText }]}>
                           {t('dew_next')}{v.next_due_date}

@@ -1,16 +1,18 @@
+import type { PetProfile } from '../services/PetDatabaseService';
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSettings } from '../context/SettingsContext';
 import { useT } from '../i18n';
-import { addDeworming, deleteDeworming, Deworming, DewormType, getDewormings, setDewormingReminderId } from '../services/PetDatabaseService';
-import { cancelReminder, scheduleDewormingReminder } from '../services/notifications';
-import { activeDueRecords, addMonths, daysUntil, isValidDate, reminderTime, supersedes, todayStr } from '../utils/deworming';
+import { addDeworming, deleteDeworming, Deworming, DewormType } from '../services/PetDatabaseService';
+import { syncDewormingReminders } from '../services/dewormingReminders';
+import { activeDueRecords, addMonths, daysUntil, isValidDate, reminderDates, supersedes, todayStr } from '../utils/deworming';
 import type { styles as healthStyles } from '../screens/HealthScreen';
 import { colors } from '../theme/colors';
 
 type Interval = 'none' | 'custom' | 1 | 2 | 3 | 6;
 interface Props {
+  pet: PetProfile | null;
   userId: string | null;
   petName: string;
   records: Deworming[];
@@ -22,7 +24,7 @@ interface Props {
   header: (open: () => void) => React.ReactNode;
 }
 
-export default function DewormingSection({ userId, petName, records, refresh, confirmDelete, formatDateInput, styles, expanded, header }: Props) {
+export default function DewormingSection({ pet, userId, records, refresh, confirmDelete, formatDateInput, styles, expanded, header }: Props) {
   const t = useT();
   const { themeCardBg, themeTextColor } = useSettings();
   const [visible, setVisible] = useState(false);
@@ -34,7 +36,7 @@ export default function DewormingSection({ userId, petName, records, refresh, co
   const [saving, setSaving] = useState(false);
   const valid = isValidDate(date) && date <= todayStr();
   const due = interval === 'none' ? null : interval === 'custom' ? custom : addMonths(date, interval);
-  const future = valid && due && isValidDate(due) && due > date && reminderTime(due).getTime() > Date.now();
+  const future = valid && due && isValidDate(due) && due > date && reminderDates({ deworm_date: date, next_due_date: due }, new Date(), 1)[0];
   const backfill = records.some(row => row.deworm_date > date && (row.deworm_type === 'both' || row.deworm_type === type));
   const active = new Set(activeDueRecords(records).map(row => row.id));
   const open = () => {
@@ -42,38 +44,12 @@ export default function DewormingSection({ userId, petName, records, refresh, co
     setDate(todayStr()); setType('both'); setInterval(1); setCustom(''); setVisible(true);
   };
 
-  async function scheduleAndPersist(row: Deworming, dueDate: string) {
-    let id: string | null = null;
-    try {
-      const body = t('dew_body').replace(/\{pet\}|\{type\}/g, token =>
-        token === '{pet}' ? petName.trim() || t('health_pet') : t('dew_' + row.deworm_type));
-      id = await scheduleDewormingReminder(dueDate, t('dew_notify'), body);
-      if (!id) return false;
-      await setDewormingReminderId(row.id, id);
-      return true;
-    } catch (error) {
-      await cancelReminder(id);
-      console.warn('[deworming] schedule reminder', error);
-      return false;
-    }
-  }
-
   async function remove(row: Deworming) {
     if (!userId || busy.current) return;
     busy.current = true;
     try {
       await deleteDeworming(row.id);
-      try {
-        if (!await cancelReminder(row.reminder_notification_id)) return;
-        const remaining = await getDewormings(userId);
-        for (const record of activeDueRecords(remaining)) {
-          if (!record.reminder_notification_id && reminderTime(record.next_due_date).getTime() > Date.now()) {
-            await scheduleAndPersist(record, record.next_due_date);
-          }
-        }
-      } catch (error) {
-        console.warn('[deworming] restore reminders', error);
-      }
+      await syncDewormingReminders();
     } finally {
       busy.current = false;
     }
@@ -87,21 +63,11 @@ export default function DewormingSection({ userId, petName, records, refresh, co
     setSaving(true);
     let inserted = false;
     try {
-      const row = await addDeworming(userId, { deworm_date: date, deworm_type: type, next_due_date: due });
+      const row = await addDeworming(userId, { deworm_date: date, deworm_type: type, next_due_date: due }, pet?.id);
       inserted = true;
       setVisible(false);
-      const existing = await getDewormings(userId);
-      let reminderFailed = false;
-      if (due && reminderTime(due).getTime() > Date.now() && !existing.some(other => supersedes(other, row))) {
-        reminderFailed = !await scheduleAndPersist(row, due);
-      }
-      for (const older of existing) {
-        if (older.reminder_notification_id && supersedes(row, older)) {
-          if (!await cancelReminder(older.reminder_notification_id)) continue;
-          await setDewormingReminderId(older.id, null).catch(error => console.warn('[deworming] cleanup', error.message));
-        }
-      }
-      if (reminderFailed) Alert.alert(t('dew_notify'), t('dew_failed'));
+      const ok = await syncDewormingReminders({ ask: true });
+      if (!ok && due && !records.some(other => supersedes(other, row))) Alert.alert(t('dew_notify'), t('dew_failed'));
     } catch (error: any) {
       if (!inserted) Alert.alert(t('health_save_fail'), error.message);
       else if (future && !backfill) Alert.alert(t('dew_notify'), t('dew_failed'));
@@ -163,7 +129,7 @@ export default function DewormingSection({ userId, petName, records, refresh, co
                 v === 1 ? t('dew_month') : t('dew_months').replace('{n}', String(v)), interval === v, () => setInterval(v)))}
             </View>
             {interval === 'custom' && <>{label('dew_next')}{input(custom, setCustom)}</>}
-            {!!future && !backfill && <Text style={[styles.modalLabel, textColor]}>{t('dew_preview').replace('{date}', due!)}</Text>}
+            {!!future && !backfill && <Text style={[styles.modalLabel, textColor]}>{t('dew_preview').replace('{date}', future)}</Text>}
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.modalCancelBtn} disabled={saving} onPress={() => setVisible(false)}><Text style={styles.modalCancelText}>{t('cancel')}</Text></TouchableOpacity>
               <TouchableOpacity style={styles.modalSaveBtn} disabled={saving} onPress={save}>

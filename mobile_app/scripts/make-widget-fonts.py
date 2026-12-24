@@ -10,7 +10,7 @@ from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 OUT = os.path.join(os.path.dirname(__file__), '../ios/CompanionLiveActivityExtension')
-FONTS = {'PetLick': {1, 3, 5, 7}, 'PetMeow': {2, 4}, 'PetBreath': {2, 3, 6, 7}}
+WINDOWS = [(1, 2), (1, 5), (2, 5), (3, 5), (4, 5), (1, 10), (3, 10), (4, 10), (6, 10), (7, 10)]
 DIGITS = 'zero one two three four five six seven eight nine'.split()
 BLANK = {' ': 'space', ':': 'colon', '-': 'hyphen', '\u2013': 'endash', '\u2014': 'emdash', '\u2212': 'minus', '.': 'period', ',': 'comma'}
 
@@ -25,12 +25,13 @@ def glyph(solid):
     return pen.glyph()
 
 
-for name, seconds in FONTS.items():
+for n, period in WINDOWS:
+    name = f"PetOn{n}of{period}"
     order = ['.notdef', 'gone', *BLANK.values(), *DIGITS]
     font = FontBuilder(1000, isTTF=True)
     font.setupGlyphOrder(order)
     font.setupCharacterMap({**{ord(c): g for c, g in BLANK.items()}, **{48 + i: d for i, d in enumerate(DIGITS)}})
-    font.setupGlyf({g: glyph(g in DIGITS and DIGITS.index(g) in seconds) for g in order})
+    font.setupGlyf({g: glyph(g in DIGITS and DIGITS.index(g) % period < n) for g in order})
     font.setupHorizontalMetrics({g: (1000 if g in DIGITS else 0, 0) for g in order})
     font.setupHorizontalHeader(ascent=1000, descent=0)
     font.setupNameTable({'familyName': name, 'styleName': 'Regular', 'psName': name, 'uniqueFontIdentifier': name, 'fullName': name, 'version': '1.0'})

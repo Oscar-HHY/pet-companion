@@ -116,7 +116,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const setLanguage = useCallback((lang: Language) => {
     setSettings((prev) => {
       const next = { ...prev, language: lang };
-      void persist(next).then(syncPetWidget);
+      void persist(next).then(() => {
+        void syncPetWidget();
+        void import('../services/dewormingReminders').then(m => m.syncDewormingReminders());
+      });
       return next;
     });
   }, [persist]);
