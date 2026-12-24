@@ -21,7 +21,7 @@
 
 ## How to resume next session
 
-In Claude Code: `cd ~/Desktop/Pet_Companionship` (this Mac: `~/Desktop/Pet_Companionship`), then:
+In Claude Code: `cd ~/Desktop/Pet_Companionship`, then:
 
 > "Read `HANDOFF.md` and continue from where we left off."
 
@@ -74,7 +74,7 @@ Main app `ios/mobileapp/Info.plist` **hardcodes `CFBundleVersion`**; the Live Ac
 | Age rating / price | 13+ / Free |
 | Privacy Policy URL | `https://oscar-hhy.github.io/pet-companion-privacy/` (separate repo) |
 | Support | in-app `somethingimportant002@gmail.com`; App Store Support URL = GitHub Issues of `Oscar-HHY/pet-companion` |
-| Reviewer accounts | `<REVIEWER_1_EMAIL>`, `<REVIEWER_2_EMAIL>` (password in `HANDOFF.secrets.local.md`; `<REVIEWER_PASSWORD>` placeholder in committed docs). UUIDs `<REVIEWER_1_UUID>` / `<REVIEWER_2_UUID>` |
+| Reviewer accounts | `<REVIEWER_1_EMAIL>`, `<REVIEWER_2_EMAIL>` (real values in `HANDOFF.secrets.local.md`; `<REVIEWER_PASSWORD>` placeholder in committed docs). UUIDs `<REVIEWER_1_UUID>` / `<REVIEWER_2_UUID>` |
 | Supabase | project `pzozanrirwjnlrgvqlzj`, AWS Seoul, Postgres 17, **Free plan** |
 | RLS | `pets`/`pet_activities` SELECT public to authenticated, writes owner-only; health/medical/vaccine/weight/memory/AI tables owner-only; `ai_usage_events` service-role only |
 | `pets` | several pets per user since 1.2.0 |

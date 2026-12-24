@@ -73,7 +73,7 @@ After the code health check, the ignore check and `HANDOFF.md`, commit locally w
 
 - Stage files by name, never `git add -A`. Split unrelated work into separate commits.
 - Don't commit if tsc / deno check / the iOS build fails; report it instead.
-- Then push the current branch to `origin` (`Oscar-HHY/pet-companion`) without asking (user rule, 2026-12-24). First check the unpushed commits for secrets and personal data; if any are found, stop and ask. Never force-push. Other repos (e.g. the privacy policy) still need a question.
+- Then push the current branch to `origin` (`Oscar-HHY/pet-companion`) without asking (user rule, 2026-12-24). First check the unpushed commits for secrets and personal data; if any are found, stop and ask. Never force-push. The repo is public: personal emails, account ids, device ids and passwords go only in `HANDOFF.secrets.local.md`, with a `<PLACEHOLDER>` in committed docs. Other repos (e.g. the privacy policy) still need a question.
 
 ## Final step
 
