@@ -1,14 +1,14 @@
 # Pet Companion (萌宠无忧) — Handoff
 
 **Last updated:** 2026-12-24 (session 19)
-**Status:** **v1.1.0 (build 5) is LIVE on the App Store** (non-mainland regions). **v1.2.0 (build 8), code `e561634` on local `feature/multi-pet` (not pushed), was uploaded to App Store Connect 2026-12-24 17:19; submitted for review the same day (状态: 正在等待审核; review can take up to 48 h).** Same code is on the user's iPhone. Backend is live and compatible with 1.1.0: migrations `20261224090000`, `20261224120000`, `20261224160000`; `generate-pixel-pet` v14 (`stretch`, `duo`), `pet-recap`.
+**Status:** **v1.1.0 (build 5) is LIVE on the App Store** (non-mainland regions). **v1.2.0 (build 8), code `e561634` on `feature/multi-pet` (pushed), was uploaded to App Store Connect 2026-12-24 17:19; submitted for review the same day (状态: 正在等待审核; review can take up to 48 h).** Same code is on the user's iPhone. Backend is live and compatible with 1.1.0: migrations `20261224090000`, `20261224120000`, `20261224160000`; `generate-pixel-pet` v14 (`stretch`, `duo`), `pet-recap`.
 - Confirmed by the user on the phone: moving widget, monthly deworming reminder, multi-pet.
 - New since then: (1) one widget per pet (Edit Widget → pet), (2) widget talks about real records, (3) monthly recap (`PetRecapScreen`, `pet-recap`), (4) affinity (`affinity.ts`, `pet_pats`), (5) two pets together (`DuoCard`, pose `duo`, snapshot id `duo_<a>_<b>`), plus pet names no longer cut off in `PetSwitcher`.
 
 **Next step (continue here):**
 1. **Wait for Apple's review of 1.2.0 (8).** Release mode is Manual: after approval the user must press 发布 in App Store Connect. If rejected, read the message in App 审核 first. Ship **before 2027-03-29** (Memory Palace links in 1.1.0 start expiring).
 2. The user tried two pets together on the phone: OK. Not verified: two pets on the Lock Screen; real AI note and Save Image in the recap; battery, memory and reduce motion on a real phone.
-3. Done in App Store Connect 2026-12-24: privacy policy published (privacy repo `62d9b2b`), What's New and new descriptions (zh + en), 11 privacy data types published (match `APP_STORE_PRIVACY_LABELS.md`), new age-rating answers (social media = yes; under-13 block, location sharing, dating = no). Ratings rose: 13+ in 171 regions, 16+ in 2 regions (not identified), Brazil A16, Korea 15+; 12+ on systems older than 26. The app repo is not pushed: ask first. Mainland China distribution would need a security assessment and an AIGC declaration.
+3. Done in App Store Connect 2026-12-24: privacy policy published (privacy repo `62d9b2b`), What's New and new descriptions (zh + en), 11 privacy data types published (match `APP_STORE_PRIVACY_LABELS.md`), new age-rating answers (social media = yes; under-13 block, location sharing, dating = no). Ratings rose: 13+ in 171 regions, 16+ in 2 regions (not identified), Brazil A16, Korea 15+; 12+ on systems older than 26. **The app repo must stay public for now**: its GitHub Issues page is the App Store Support URL. The user wants it private: first move the Support URL (e.g. to the privacy repo's Issues) and wait until 1.2.0 is live. Mainland China distribution would need a security assessment and an AIGC declaration.
 4. Backup schema `backup_20261224` was dropped 2026-12-24 with the user's OK; live tables checked intact.
 - **Unlimited generation list** (`public.ai_unlimited_users`, server-only): listed accounts skip the 10-per-24h picture limit (chat 30/day and OCR 20/day unchanged). **Add others only when the user names the account**: `insert into public.ai_unlimited_users (user_id) select id from auth.users where email = '<email>';`
 - **Simulator widget tests**: sign with "Apple Development" (ad hoc signing makes the pet choice fail). To see another time of day, boot with `SIMCTL_CHILD_TZ=<zone> xcrun simctl boot <id>`. The simulator's App Group still holds test pets (虎虎, 蓝蓝, 小白): don't open the normal app there with a real account.
@@ -121,7 +121,7 @@ v1.1.1 (build 6, deworming reminders etc., inside 1.2.0): details in `HANDOFF_AR
 
 ## Git
 
-- `origin/main` (`Oscar-HHY/pet-companion`, public): local commits from session 18 are not pushed yet (user wants everything to go out together). **Ask the user before every push.**
+- `origin/main` (`Oscar-HHY/pet-companion`, public): `main` and `feature/multi-pet` pushed 2026-12-24. **Wrap-up commits are pushed automatically** after a secrets check (user rule, 2026-12-24); no force-push.
 - Git auth: global `credential.https://github.com.helper` → `gh auth git-credential` (gh logged in as **Oscar-HHY**), set 2026-10-16. The macOS keychain still has an old **Oscar2721** GitHub credential with no access to these repos; it is no longer used for github.com.
 - Untracked `ChatGPT Image Oct 11, 2026, 03_27_57 PM.png` in repo root belongs to the user — leave it.
 - `.gitignore` now ignores `*.secrets.local.md`.

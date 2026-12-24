@@ -73,7 +73,7 @@ After the code health check, the ignore check and `HANDOFF.md`, commit locally w
 
 - Stage files by name, never `git add -A`. Split unrelated work into separate commits.
 - Don't commit if tsc / deno check / the iOS build fails; report it instead.
-- Pushing is separate: ask the user before every `git push`.
+- Then push the current branch to `origin` (`Oscar-HHY/pet-companion`) without asking (user rule, 2026-12-24). First check the unpushed commits for secrets and personal data; if any are found, stop and ask. Never force-push. Other repos (e.g. the privacy policy) still need a question.
 
 ## Final step
 
@@ -81,4 +81,4 @@ After saving `HANDOFF.md` and committing, tell the user in 2-3 sentences:
 - What date/session-number was written
 - What's the single most important thing for next session to know
 - Any new memory entries created
-- The ignore-check result and the commits made (and that they are not pushed yet)
+- The ignore-check result and the commits made and whether the push succeeded
