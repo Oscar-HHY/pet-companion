@@ -73,3 +73,13 @@
 - About screen reads the version from `app.json`.
 - **Verified**: tsc, deno check, Release simulator build + launch, live API test with the reviewer accounts (RPCs, privacy, media signing, assistant). **Not verified**: tapping through the new UI, real notification delivery on a device.
 - **At release (1.2.0)**: copy `PRIVACY.md` to the `Oscar-HHY/pet-companion-privacy` repo (`privacy.md` + `README.md`) and set its effective date; What's New text is in `APP_STORE_LISTING.md`. Version lives in pbxproj ×4, `Info.plist`, `app.json`, `package.json` + lock.
+
+
+## v1.2.0 details moved out of HANDOFF.md (2026-12-24, session 19)
+
+- **Live Activity** reads the shared picture (base64 kept only as a fallback), pat button, bigger pet.
+- Pose-specific generation (walk/bath/play), pet picture attached to reminders, no more "create a profile" flash while the pet profile loads or fails to load.
+- **Release**: the App Group must be registered for both bundle IDs; archiving with `-allowProvisioningUpdates` does it.
+- **Verified in the simulator** with sample pictures: avatar → widget sync, small + medium widgets, pat and reset, Dynamic Island start and pat (timer keeps running); animated frames, pat while animated, generator screen with the 动态 card. **Not verified**: animation on a real device, sleep breathing, Lock Screen widgets, tinted Home Screen, reminder delivery with picture, clearing on sign-out, real pose images.
+- Backup schema `backup_20261224` was dropped 2026-12-24 with the user's OK; live tables checked intact.
+- Done in App Store Connect 2026-12-24: privacy policy published (privacy repo `62d9b2b`), What's New and new descriptions (zh + en), 11 privacy data types published (match `APP_STORE_PRIVACY_LABELS.md`), new age-rating answers (social media = yes; under-13 block, location sharing, dating = no). Ratings rose: 13+ in 171 regions, 16+ in 2 regions (not identified), Brazil A16, Korea 15+; 12+ on systems older than 26. **The app repo must stay public**: its GitHub Issues page is the App Store Support URL. Mainland China distribution would need a security assessment and an AIGC declaration.

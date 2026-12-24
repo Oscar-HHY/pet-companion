@@ -8,8 +8,15 @@
 **Next step (continue here):**
 1. **Wait for Apple's review of 1.2.0 (8).** Release mode is Manual: after approval the user must press 发布 in App Store Connect. If rejected, read the message in App 审核 first. Ship **before 2027-03-29** (Memory Palace links in 1.1.0 start expiring).
 2. The user tried two pets together on the phone: OK. Not verified: two pets on the Lock Screen; real AI note and Save Image in the recap; battery, memory and reduce motion on a real phone.
-3. Done in App Store Connect 2026-12-24: privacy policy published (privacy repo `62d9b2b`), What's New and new descriptions (zh + en), 11 privacy data types published (match `APP_STORE_PRIVACY_LABELS.md`), new age-rating answers (social media = yes; under-13 block, location sharing, dating = no). Ratings rose: 13+ in 171 regions, 16+ in 2 regions (not identified), Brazil A16, Korea 15+; 12+ on systems older than 26. **The app repo must stay public**: its GitHub Issues page is the App Store Support URL. Mainland China distribution would need a security assessment and an AIGC declaration.
-4. Backup schema `backup_20261224` was dropped 2026-12-24 with the user's OK; live tables checked intact.
+3. App Store Connect is complete for 1.2.0 (policy, What's New, descriptions, 11 privacy types, age rating; details in the archive). Ratings by region: mostly 13+, Brazil A16, Korea 15+, 16+ in 2 unidentified regions. **The app repo must stay public**: its GitHub Issues page is the App Store Support URL.
+4. **After 1.2.0 is live**: merge `feature/multi-pet` into `main` (`main` still stops at the animated widget) and push.
+
+**Waiting on the user:**
+- Press 发布 after approval (item 1).
+- Optional, not urgent: ask GitHub Support (as Oscar-HHY) to purge cached old commits of `pet-companion`. Old commit ids still open by direct link; they show personal details and an old reviewer password that no account uses any more (checked in the database 2026-12-24).
+- Optional: ask Aliyun/Tencent Cloud filing support whether an individual developer can file an app with community, chat and AI. Do not start a mainland migration before that answer.
+- Local backup of the old history and secrets: `~/Desktop/Pet_Companionship_backup_20261224` (never upload).
+
 - **Unlimited generation list** (`public.ai_unlimited_users`, server-only): listed accounts skip the 10-per-24h picture limit (chat 30/day and OCR 20/day unchanged). **Add others only when the user names the account**: `insert into public.ai_unlimited_users (user_id) select id from auth.users where email = '<email>';`
 - **Simulator widget tests**: sign with "Apple Development" (ad hoc signing makes the pet choice fail). To see another time of day, boot with `SIMCTL_CHILD_TZ=<zone> xcrun simctl boot <id>`. The simulator's App Group still holds test pets (虎虎, 蓝蓝, 小白): don't open the normal app there with a real account.
 - Device build: `cd mobile_app/ios && xcodebuild -workspace mobileapp.xcworkspace -scheme mobileapp -configuration Release -destination 'generic/platform=iOS' -derivedDataPath ~/Library/Caches/pet-combined-build/dd -allowProvisioningUpdates build`, then `xcrun devicectl device install app --device <IPHONE_DEVICE_ID> <dd>/Build/Products/Release-iphoneos/mobileapp.app`. Never build under `/tmp`.
@@ -80,7 +87,7 @@ Main app `ios/mobileapp/Info.plist` **hardcodes `CFBundleVersion`**; the Live Ac
 | `pets` | several pets per user since 1.2.0 |
 | Storage | `pets`, `avatars` public; `memory_media`, `medical_reports` private (signed URLs); paths `${userId}/…`, owner-folder-scoped writes |
 | AI | Volcengine Ark (see above); data leaves Seoul to Beijing for AI processing — disclosed in-app + PRIVACY.md §4 |
-| Mainland China App Store | **Not pursued** — needs ICP备案 + App备案 + mainland backend (PIPL). Est. cost if ever: Aliyun 2C4G ≈ ¥199–298/yr (+ RDS ≈ ¥228/yr); the real work is migrating ~19 files / ~98 `.from()` calls / auth / storage / realtime / 4 edge functions; ICP may need a company entity. Recommendation: stay on Supabase; if migrating, self-host Supabase on a CN cloud. |
+| Mainland China App Store | **Not pursued** — needs ICP备案 + App备案 + mainland backend (PIPL). Est. cost if ever: Aliyun 2C4G ≈ ¥199–298/yr (+ RDS ≈ ¥228/yr); the real work is migrating ~19 files / ~98 `.from()` calls / auth / storage / realtime / 4 edge functions; ICP may need a company entity. Moving the database alone is not enough (checked 2026-12-24): App Store Connect also asks for a security assessment report and an AIGC declaration (existing mainland apps by 2027-01-31); an app that only calls a filed model usually needs 登记, to confirm with the local 网信办; community/chat needs moderation, and whether an individual may file such an app is unconfirmed. Recommendation: stay on Supabase; if migrating, self-host Supabase on a CN cloud. |
 
 ---
 
@@ -90,13 +97,9 @@ v1.1.1 (build 6, deworming reminders etc., inside 1.2.0): details in `HANDOFF_AR
 
 - **Widget** `PetWidget.swift` (small, medium, Lock Screen circular + rectangular): pose and mood follow the time of day; medium shows the next vaccination/deworming; tap to pat on iOS 17+.
 - **Shared data**: App Group `group.com.beichen.petcompanion`, folder `PetCompanion/` (`pet.json` + 480 px pictures + `live_` 110 px ones). Written by `petWidget.ts` → native `syncPet` on launch, foreground and data changes; `clearPet` on sign-out. `pets` is already an array for multi-pet.
-- **Live Activity** reads the shared picture (base64 kept only as a fallback), pat button, bigger pet.
-- Pose-specific generation (walk/bath/play), pet picture attached to reminders, no more "create a profile" flash while the pet profile loads or fails to load.
 - **Animated widget** (small/medium): WidgetKit has no free-running animation, but `Text(date, style: .timer)` ticks each second. `PetLick/PetMeow/PetBreath.ttf` (made by `mobile_app/scripts/make-widget-fonts.py`) draw only the last digit as a square or blank; used as a mask they toggle frame 2. Public APIs only, but an iOS update could break it; the 10-minute action rotation (lick/pose/meow/lick/pose/sleep, asleep 22:00–07:00) still works then. Frames come from one generated 2x2 "idle" sheet (sit, mouth open, lick, asleep), cropped and aligned in `SharedPetStore.writeIdle`; breathing is a local 3% stretch. Lock Screen widgets stay still.
 - **Idle sheet generation takes 50–75 s; two at once hit Supabase's 150 s limit** (546), so the function gives up at 140 s with `upstream_timeout`.
 - **Widget gotcha**: an image with `widgetAccentedRenderingMode(.accentedDesaturated)` inside a `Button(intent:)` label makes taps open the app. Keep the transparent button on top of the picture. The log line "Failed to fetch metadata for …Intent" is harmless.
-- **Release**: the App Group must be registered for both bundle IDs; archiving with `-allowProvisioningUpdates` does it.
-- **Verified in the simulator** with sample pictures: avatar → widget sync, small + medium widgets, pat and reset, Dynamic Island start and pat (timer keeps running); animated frames, pat while animated, generator screen with the 动态 card. **Not verified**: animation on a real device, sleep breathing, Lock Screen widgets, tinted Home Screen, reminder delivery with picture, clearing on sign-out, real pose images.
 - **Known gaps**: if the app is killed during a companion session, the Live Activity keeps running and the app no longer shows it (starting a new one replaces it). `pets.pixel_avatar_url` is a temporary Ark URL, so avatars are lost on reinstall or a new phone; upload them to Storage (good fit for multi-pet).
 
 **Maintainability (not started):** baseline migration for the core tables (only in local `schema.sql`) + align 7 older migration filenames with the remote versions (don't `db push` until then); CI with tsc/ESLint/RLS tests; install CocoaPods, then align Expo deps (`npx expo install --check`; `expo-file-system` is 55, SDK 54 expects 19); split `PetDatabaseService.ts` by domain and merge its 5 copies of the upload code; split big screens only when touching them.
