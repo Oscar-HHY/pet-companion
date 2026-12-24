@@ -256,6 +256,10 @@ Apple shows ~12 questions. The app answers:
 | Contests | **None** |
 | Unrestricted Web Access | **No** |
 | Gambling | **No** |
+| Social media features (added by Apple, answered 2026-12-24) | **Yes** |
+| Blocks users under 13 | **No** |
+| Location sharing | **No** |
+| Dating | **No** |
 
 Apple will likely auto-calculate **12+** because:
 - You have **User-Generated Content** (community posts, comments, chat messages)
@@ -265,7 +269,7 @@ If Apple's questionnaire has a "User Generated Content" sub-question (rolled out
 - **"Does your app contain user-generated content?"** → **Yes**
 - **"Have you implemented moderation tools (report, block, EULA)?"** → **Yes** (• all shipped)
 
-Expected final rating: **12+** *(or 4+ if Apple doesn't flag the chat feature — varies by reviewer)*
+Actual rating (2026-12-24): **13+** in most regions; Brazil A16, Korea 15+, 16+ in 2 other regions.
 
 ---
 
