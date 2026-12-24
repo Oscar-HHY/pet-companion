@@ -207,8 +207,12 @@ Leave blank for v1, or point at your main GitHub repo or a landing page if you h
 ```
 • 全新桌面与锁屏小组件：你家宠物住进主屏幕，会舔爪子、叫你、打瞌睡，还会显示下一次疫苗 / 驱虫；点一下就能摸摸它（iOS 17 及以上）
 • 灵动岛升级：形象更清晰，也可以摸摸宠物（iOS 17 及以上）
+• 支持多只宠物：每只都有自己的档案、记录和小组件
+• 两只一起：让两只宠物在同一个小组件里碰鼻子、互相舔毛、一起睡觉
+• 每月成长小结：回顾一个月的陪伴、体重和健康记录，可以分享成图片
+• 亲密度：摸摸它、记录陪伴都会加分，升级解锁小摆件
 • 散步、洗澡、陪玩会生成不同姿势的像素形象
-• 新增驱虫提醒：选择 1、2、3 个月后或自定义日期，到期当天上午 9 点提醒你
+• 新增驱虫提醒：每 1、2、3 个月或自定义日期，到期当天上午 9 点提醒你
 • AI 宠物助手现在也能回答驱虫相关问题
 • 修复记忆殿堂的照片和视频日后可能无法打开的问题
 • 修复社区「抱抱」「纸巾」和通知已读状态没有保存的问题
@@ -218,8 +222,12 @@ Leave blank for v1, or point at your main GitHub repo or a landing page if you h
 ```
 • New Home Screen and Lock Screen widgets: your pixel pet lives on your iPhone, washes its paws, calls for you and takes naps, and shows the next vaccination or deworming. Tap to pat it (iOS 17 or later)
 • Better Dynamic Island: a sharper pet you can also pat (iOS 17 or later)
+• More than one pet: each has its own profile, records and widget
+• Together: two pets touch noses, groom each other and curl up asleep in one widget
+• Monthly recap: look back on time together, weight and health records, and share it as a picture
+• Affinity: pat your pet and log time together to level up and unlock little decorations
 • Walk, bath and play now generate different pixel poses
-• New deworming reminders: pick 1, 2 or 3 months or your own date, and get a reminder at 9 AM on the due date
+• New deworming reminders: every 1, 2 or 3 months or your own date, with a reminder at 9 AM on the due date
 • The AI Pet Assistant can now answer deworming questions
 • Fixed Memory Palace photos and videos that could stop opening in the future
 • Fixed hugs, tissues and read notifications not being saved

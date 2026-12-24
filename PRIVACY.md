@@ -1,6 +1,6 @@
 # Pet Companion — Privacy Policy
 
-**Effective date:** October 12, 2026
+**Effective date:** December 24, 2026
 **Contact:** bei.chen725@gmail.com
 
 This Privacy Policy explains what information Pet Companion ("the App", "we") collects, how we use it, and what choices you have.
@@ -16,6 +16,7 @@ This Privacy Policy explains what information Pet Companion ("the App", "we") co
 - **Health records you choose to enter**: symptom questionnaires, medical visit notes (clinic, visit date, diagnosis, treatment, medications, notes), photos of medical reports / lab sheets you choose to upload and the text read from them, vaccination records (vaccine name, date, dose number, next-due date), deworming records (type, date, next-due date), weight records.
 - **AI Pet Assistant**: the questions you ask the assistant and its answers (chat history), and a count of how many AI requests you made (for daily usage limits).
 - **Companion activity logs**: when you start/stop a walk, bath, or playtime session — including duration in seconds.
+- **Affinity**: how many times a day you pat each pet in the widget or Live Activity, used to work out your affinity level.
 - **Memory content**: diaries, photos, videos, and voice recordings ("memory echos") you upload.
 - **Community content**: posts, comments, and chat messages you send to other users.
 - **Social actions**: friend requests, friendships, users you block, content you report.
@@ -68,8 +69,8 @@ Pet Companion relies on a small number of trusted service providers:
 | Service | What they receive | Purpose |
 |---|---|---|
 | **Supabase** (database, authentication, file storage, real-time messaging — hosted in Seoul, South Korea) | All data described in Section 1.1 and 1.2 | Stores and serves your data |
-| **Volcengine Doubao Seedream API** (image generation) | A single pet photo you choose to send when generating a pixel-art avatar, along with the prompt text | Generates the pixel-art avatar image |
-| **Volcengine Ark** (large language model API) | When you use the AI Pet Assistant: your question, recent chat history, pet profile, health records (incl. text read from report photos), activity log, Memory Palace diary text and video/voice titles. When you upload a medical report photo: that photo | Generates assistant answers; reads report photos to pre-fill medical records. Used only after you agree in the App |
+| **Volcengine Doubao Seedream API** (image generation) | The pet photo you choose, or your pet's existing pixel picture, when you generate a pixel-art avatar or pose, along with the prompt text (which can include breed and features). For a picture of two pets together: the pixel pictures of both pets | Generates the pixel-art images |
+| **Volcengine Ark** (large language model API) | When you use the AI Pet Assistant: your question, recent chat history, pet profile, health records (incl. text read from report photos), activity log, Memory Palace diary text and video/voice titles. When you upload a medical report photo: that photo. When you tap "Write a note" in the monthly recap: your pet's name and that month's totals (number and length of activities, active days, first and last weight, and the number of vaccinations, dewormings and vet visits) | Generates assistant answers; reads report photos to pre-fill medical records; writes the monthly recap note. The assistant and report reading are used only after you agree in the App; the recap note is written only when you tap the button |
 | **Apple** | Your app installation (the App is distributed via the Apple App Store); local notifications run through iOS system frameworks | App distribution and on-device notifications |
 
 We do not share your data with any other third party. We do not transfer your data to advertisers or data brokers.
@@ -142,7 +143,7 @@ For any privacy question or request, email **bei.chen725@gmail.com**.
 
 # 宠物伴侣 — 隐私政策
 
-**生效日期：** 2026 年 10 月 12 日
+**生效日期：** 2026 年 12 月 24 日
 **联系方式：** bei.chen725@gmail.com
 
 本隐私政策解释「宠物伴侣」（以下简称"本应用"、"我们"）会收集哪些信息、如何使用，以及您拥有哪些权利。
@@ -159,6 +160,7 @@ For any privacy question or request, email **bei.chen725@gmail.com**.
 - **AI 宠物助手**：您向助手提出的问题及其回答（聊天记录），以及您的 AI 请求次数（用于每日用量限制）。
 - **陪伴活动日志**：散步 / 洗澡 / 陪玩的开始 / 结束时间及时长（秒）。
 - **回忆内容**：您上传的日记、照片、视频和语音（"回忆回响"）。
+- **亲密度**：您每天在小组件或灵动岛上摸摸每只宠物的次数，用于计算亲密度等级。
 - **社区内容**：您发送的帖子、评论、聊天消息。
 - **社交行为**：好友请求、好友关系、屏蔽的用户、举报的内容。
 - **您提交的举报**：举报原因和可选的补充说明。
@@ -210,8 +212,8 @@ For any privacy question or request, email **bei.chen725@gmail.com**.
 | 服务 | 接收的数据 | 用途 |
 |---|---|---|
 | **Supabase**（数据库、认证、文件存储、实时消息 — 服务器位于韩国首尔） | 第 1.1 与 1.2 节描述的所有数据 | 数据存储与服务 |
-| **Volcengine 豆包 Seedream API**（图像生成） | 您在生成像素头像时选择上传的单张宠物照片及提示词文本 | 生成像素头像图片 |
-| **火山引擎 · 方舟**（大模型 API） | 使用 AI 宠物助手时：您的提问、近期聊天记录、宠物档案、健康记录（含病历照片识别出的文字）、活动日志、记忆殿堂日记正文及视频 / 声音标题；上传病历照片时：该照片 | 生成助手回答；识别病历照片以预填就医记录。仅在您于 App 内同意后使用 |
+| **Volcengine 豆包 Seedream API**（图像生成） | 您生成像素头像或动作时选择的宠物照片或宠物已有的像素形象，以及提示词文本（可能包含品种和特征）；生成两只宠物的合照时：两只宠物的像素形象 | 生成像素图片 |
+| **火山引擎 · 方舟**（大模型 API） | 使用 AI 宠物助手时：您的提问、近期聊天记录、宠物档案、健康记录（含病历照片识别出的文字）、活动日志、记忆殿堂日记正文及视频 / 声音标题；上传病历照片时：该照片；在每月成长小结中点「写一段小结」时：宠物名字和当月汇总（各项活动的次数和时长、活跃天数、月初和月末体重，以及疫苗、驱虫和就诊次数） | 生成助手回答；识别病历照片以预填就医记录；撰写每月小结。助手和病历识别仅在您于 App 内同意后使用；每月小结仅在您点按按钮时撰写 |
 | **Apple** | App 通过 App Store 分发；本地通知通过 iOS 系统框架运行 | App 分发与设备端通知 |
 
 我们不会与任何其他第三方共享您的数据，也不会将您的数据传输给广告商或数据经纪人。

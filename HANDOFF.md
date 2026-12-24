@@ -1,15 +1,15 @@
 # Pet Companion (萌宠无忧) — Handoff
 
 **Last updated:** 2026-12-24 (session 19)
-**Status:** **v1.1.0 (build 5) is LIVE on the App Store** (non-mainland regions). **v1.2.0 (build 8) with everything below is code-complete on `feature/multi-pet`, UNCOMMITTED, installed on the user's iPhone 2026-12-24 16:28, not uploaded.** Backend is live and compatible with 1.1.0: migrations `20261224090000`, `20261224120000`, `20261224160000`; `generate-pixel-pet` v14 (`stretch`, `duo`), `pet-recap`.
+**Status:** **v1.1.0 (build 5) is LIVE on the App Store** (non-mainland regions). **v1.2.0 (build 8), code `e561634` on local `feature/multi-pet` (not pushed), was uploaded to App Store Connect 2026-12-24 17:19; NOT yet submitted for review.** Same code is on the user's iPhone. Backend is live and compatible with 1.1.0: migrations `20261224090000`, `20261224120000`, `20261224160000`; `generate-pixel-pet` v14 (`stretch`, `duo`), `pet-recap`.
 - Confirmed by the user on the phone: moving widget, monthly deworming reminder, multi-pet.
 - New since then: (1) one widget per pet (Edit Widget → pet), (2) widget talks about real records, (3) monthly recap (`PetRecapScreen`, `pet-recap`), (4) affinity (`affinity.ts`, `pet_pats`), (5) two pets together (`DuoCard`, pose `duo`, snapshot id `duo_<a>_<b>`), plus pet names no longer cut off in `PetSwitcher`.
 
 **Next step (continue here):**
 1. **User tests the five new features on the iPhone.** Most important: generate one real pair (两只一起). We only used test pictures; the real model's result is unseen. Watch for mixed coats, swapped sides, cut-off parts.
 2. Not verified by us: two pets on the Lock Screen; real AI note, pet switching and Save Image in the recap; battery, memory and reduce motion on a real phone. Simulator checks for two pets passed: small + medium, lick, nose touch, sleep, pat, tinted, English, removal.
-3. Backup schema `backup_20261224` (7 tables + `policies`) is in the live database; it can be dropped **only after the user says yes** (asked twice, no answer).
-4. Ask before: push, privacy repo update (recap sends records to AI, two-pet pictures, stored pat counts), archive + upload. Ship **before 2027-03-29** (Memory Palace links in 1.1.0 start expiring).
+3. Release steps left: publish `PRIVACY.md` to the separate privacy repo (`privacy.md` and `README.md` there are the same file), create version 1.2.0 in App Store Connect, paste What's New from `APP_STORE_LISTING.md` (zh + en), pick build 8, submit. Release mode is Manual, so the user must also press Release after approval. Ask before: publishing the policy, submitting, git push. Ship **before 2027-03-29** (Memory Palace links in 1.1.0 start expiring).
+4. Backup schema `backup_20261224` was dropped 2026-12-24 with the user's OK; live tables checked intact.
 - **Unlimited generation list** (`public.ai_unlimited_users`, server-only): listed accounts skip the 10-per-24h picture limit (chat 30/day and OCR 20/day unchanged). **Add others only when the user names the account**: `insert into public.ai_unlimited_users (user_id) select id from auth.users where email = '<email>';`
 - **Simulator widget tests**: sign with "Apple Development" (ad hoc signing makes the pet choice fail). To see another time of day, boot with `SIMCTL_CHILD_TZ=<zone> xcrun simctl boot <id>`. The simulator's App Group still holds test pets (虎虎, 蓝蓝, 小白): don't open the normal app there with a real account.
 - Device build: `cd mobile_app/ios && xcodebuild -workspace mobileapp.xcworkspace -scheme mobileapp -configuration Release -destination 'generic/platform=iOS' -derivedDataPath ~/Library/Caches/pet-combined-build/dd -allowProvisioningUpdates build`, then `xcrun devicectl device install app --device <IPHONE_DEVICE_ID> <dd>/Build/Products/Release-iphoneos/mobileapp.app`. Never build under `/tmp`.
@@ -77,7 +77,7 @@ Main app `ios/mobileapp/Info.plist` **hardcodes `CFBundleVersion`**; the Live Ac
 | Reviewer accounts | `<REVIEWER_1_EMAIL>`, `<REVIEWER_2_EMAIL>` (password in `HANDOFF.secrets.local.md`; `<REVIEWER_PASSWORD>` placeholder in committed docs). UUIDs `<REVIEWER_1_UUID>` / `<REVIEWER_2_UUID>` |
 | Supabase | project `pzozanrirwjnlrgvqlzj`, AWS Seoul, Postgres 17, **Free plan** |
 | RLS | `pets`/`pet_activities` SELECT public to authenticated, writes owner-only; health/medical/vaccine/weight/memory/AI tables owner-only; `ai_usage_events` service-role only |
-| `pets` | one pet per user (`UNIQUE(user_id)`, upsert on `user_id`) |
+| `pets` | several pets per user since 1.2.0 |
 | Storage | `pets`, `avatars` public; `memory_media`, `medical_reports` private (signed URLs); paths `${userId}/…`, owner-folder-scoped writes |
 | AI | Volcengine Ark (see above); data leaves Seoul to Beijing for AI processing — disclosed in-app + PRIVACY.md §4 |
 | Mainland China App Store | **Not pursued** — needs ICP备案 + App备案 + mainland backend (PIPL). Est. cost if ever: Aliyun 2C4G ≈ ¥199–298/yr (+ RDS ≈ ¥228/yr); the real work is migrating ~19 files / ~98 `.from()` calls / auth / storage / realtime / 4 edge functions; ICP may need a company entity. Recommendation: stay on Supabase; if migrating, self-host Supabase on a CN cloud. |
