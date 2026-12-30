@@ -83,3 +83,37 @@
 - **Verified in the simulator** with sample pictures: avatar → widget sync, small + medium widgets, pat and reset, Dynamic Island start and pat (timer keeps running); animated frames, pat while animated, generator screen with the 动态 card. **Not verified**: animation on a real device, sleep breathing, Lock Screen widgets, tinted Home Screen, reminder delivery with picture, clearing on sign-out, real pose images.
 - Backup schema `backup_20261224` was dropped 2026-12-24 with the user's OK; live tables checked intact.
 - Done in App Store Connect 2026-12-24: privacy policy published (privacy repo `62d9b2b`), What's New and new descriptions (zh + en), 11 privacy data types published (match `APP_STORE_PRIVACY_LABELS.md`), new age-rating answers (social media = yes; under-13 block, location sharing, dating = no). Ratings rose: 13+ in 171 regions, 16+ in 2 regions (not identified), Brazil A16, Korea 15+; 12+ on systems older than 26. **The app repo must stay public**: its GitHub Issues page is the App Store Support URL. Mainland China distribution would need a security assessment and an AIGC declaration.
+
+---
+
+# Moved from HANDOFF.md on 2026-12-30
+
+v1.1.1 (build 6, deworming reminders etc., inside 1.2.0): details in `HANDOFF_ARCHIVE.md`.
+
+## v1.2.0 (build 8) — done in code, session 18 (2026-12-23)
+
+- **Widget** `PetWidget.swift` (small, medium, Lock Screen circular + rectangular): pose and mood follow the time of day; medium shows the next vaccination/deworming; tap to pat on iOS 17+.
+- **Shared data**: App Group `group.com.beichen.petcompanion`, folder `PetCompanion/` (`pet.json` + 480 px pictures + `live_` 110 px ones). Written by `petWidget.ts` → native `syncPet` on launch, foreground and data changes; `clearPet` on sign-out. `pets` is already an array for multi-pet.
+- **Animated widget** (small/medium): WidgetKit has no free-running animation, but `Text(date, style: .timer)` ticks each second. `PetLick/PetMeow/PetBreath.ttf` (made by `mobile_app/scripts/make-widget-fonts.py`) draw only the last digit as a square or blank; used as a mask they toggle frame 2. Public APIs only, but an iOS update could break it; the 10-minute action rotation (lick/pose/meow/lick/pose/sleep, asleep 22:00–07:00) still works then. Frames come from one generated 2x2 "idle" sheet (sit, mouth open, lick, asleep), cropped and aligned in `SharedPetStore.writeIdle`; breathing is a local 3% stretch. Lock Screen widgets stay still.
+- **Idle sheet generation takes 50–75 s; two at once hit Supabase's 150 s limit** (546), so the function gives up at 140 s with `upstream_timeout`.
+- **Widget gotcha**: an image with `widgetAccentedRenderingMode(.accentedDesaturated)` inside a `Button(intent:)` label makes taps open the app. Keep the transparent button on top of the picture. The log line "Failed to fetch metadata for …Intent" is harmless.
+- **Known gaps**: if the app is killed during a companion session, the Live Activity keeps running and the app no longer shows it (starting a new one replaces it). `pets.pixel_avatar_url` is a temporary Ark URL, so avatars are lost on reinstall or a new phone; upload them to Storage (good fit for multi-pet).
+
+
+Mainland China row, moved 2026-12-30:
+
+| Mainland China App Store | **Not pursued** — needs ICP备案 + App备案 + mainland backend (PIPL). Est. cost if ever: Aliyun 2C4G ≈ ¥199–298/yr (+ RDS ≈ ¥228/yr); the real work is migrating ~19 files / ~98 `.from()` calls / auth / storage / realtime / 4 edge functions; ICP may need a company entity. Moving the database alone is not enough (checked 2026-12-24): App Store Connect also asks for a security assessment report and an AIGC declaration (existing mainland apps by 2027-01-31); an app that only calls a filed model usually needs 登记, to confirm with the local 网信办; community/chat needs moderation, and whether an individual may file such an app is unconfirmed. Recommendation: stay on Supabase; if migrating, self-host Supabase on a CN cloud. |
+
+### ⚠ Xcode signing gotchas
+- "Personal Team is not enrolled" → Xcode cached pre-enrollment state: ⌘Q Xcode and reopen.
+- "No Accounts" → sign in at Xcode → Settings → Accounts.
+- "PLA Update available" → accept the new agreement at developer.apple.com (may require ID verification in the Apple Developer app; contact Developer Support if there is no entry).
+
+**Maintainability (not started):** baseline migration for the core tables (only in local `schema.sql`) + align 7 older migration filenames with the remote versions (don't `db push` until then); CI with tsc/ESLint/RLS tests; install CocoaPods, then align Expo deps (`npx expo install --check`; `expo-file-system` is 55, SDK 54 expects 19); split `PetDatabaseService.ts` by domain and merge its 5 copies of the upload code; split big screens only when touching them.
+
+4. **Forgot-password email**: Free built-in SMTP is rate-limited → configure custom SMTP (e.g. Brevo) — server-side, no re-review.
+5. `EMAIL_CONFIRM_REDIRECT_URL` in `supabaseClient.ts` is still the Apple EULA placeholder (only matters if a link-based email flow is ever enabled; email confirmation is OFF, reset uses an 8-digit OTP).
+6. `app.json` permission strings still say "Pet Companion" (cosmetic).
+7. Rotate Supabase DB password (deferred).
+8. Monetization: v1.x later, freemium subscription preferred over ads.
+10. Leftover partial CocoaPods gem install in `~/.gem` (from a failed `gem install cocoapods` on system Ruby 2.6, session 14) — harmless; CocoaPods is still NOT usable on this Mac, so no new native modules (e.g. expo-image-manipulator for photo downscaling) until it is installed (needs a newer Ruby, e.g. Homebrew).

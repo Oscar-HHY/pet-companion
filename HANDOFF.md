@@ -1,21 +1,21 @@
 # Pet Companion (萌宠无忧) — Handoff
 
-**Last updated:** 2026-12-24 (session 19)
-**Status:** **v1.1.0 (build 5) is LIVE on the App Store** (non-mainland regions). **v1.2.0 (build 8), code `b932910` on `feature/multi-pet` (pushed), was uploaded to App Store Connect 2026-12-24 17:19; submitted for review the same day (状态: 正在等待审核; review can take up to 48 h).** Same code is on the user's iPhone. Backend is live and compatible with 1.1.0: migrations `20261224090000`, `20261224120000`, `20261224160000`; `generate-pixel-pet` v14 (`stretch`, `duo`), `pet-recap`.
-- Confirmed by the user on the phone: moving widget, monthly deworming reminder, multi-pet.
-- New since then: (1) one widget per pet (Edit Widget → pet), (2) widget talks about real records, (3) monthly recap (`PetRecapScreen`, `pet-recap`), (4) affinity (`affinity.ts`, `pet_pats`), (5) two pets together (`DuoCard`, pose `duo`, snapshot id `duo_<a>_<b>`), plus pet names no longer cut off in `PetSwitcher`.
+**Last updated:** 2026-12-30 (session 20)
+**Status:** v1.1.0 (build 5) is live. v1.2.0 (build 8, `b932910` on `feature/multi-pet`) was submitted for review 2026-12-24; its current review state was not checked this session. **The next update (calendar, care plans, pet theme colours, calendar widget) is written on branch `feature/calendar-theme`: `tsc` and the simulator build pass, but nothing has been run yet, and the database changes are NOT applied.**
 
-**Next step (continue here):**
-1. **Wait for Apple's review of 1.2.0 (8).** Release mode is Manual: after approval the user must press 发布 in App Store Connect. If rejected, read the message in App 审核 first. Ship **before 2027-03-29** (Memory Palace links in 1.1.0 start expiring).
-2. The user tried two pets together on the phone: OK. Not verified: two pets on the Lock Screen; real AI note and Save Image in the recap; battery, memory and reduce motion on a real phone.
-3. App Store Connect is complete for 1.2.0 (policy, What's New, descriptions, 11 privacy types, age rating; details in the archive). Ratings by region: mostly 13+, Brazil A16, Korea 15+, 16+ in 2 unidentified regions. **The app repo must stay public**: its GitHub Issues page is the App Store Support URL.
-4. **After 1.2.0 is live**: merge `feature/multi-pet` into `main` (`main` still stops at the animated widget) and push.
+**Next step (continue here), on `feature/calendar-theme`:**
+1. Apply to live Supabase, in this order (additive only): `20261231090000_pet_theme_color.sql` (`pets.theme_color`; without it saving a pet fails), then `20261231100000_care_plans.sql` (table, RLS, `set_record_pet` trigger). Check with `get_advisors`. Then deploy `delete-account` (now also deletes `care_plans`; deploy only after the table exists).
+2. Run it in the simulator, then on the phone: theme on every screen, light and dark; calendar with two pets; add, edit, delete a plan and "also apply to"; reminders arriving; the calendar widget in medium and large.
+3. Check these known unknowns: large widget in a 6-week month on the smallest iPhone (may overflow); tinted Home Screen mode (dots rely on filled vs hollow); background cleanup of delivered reminders on a real phone.
+4. Do not bump the version or archive until 1.2.0 is out. Build must be **9+**.
+
+**1.2.0 release:** release mode is Manual, so after approval the user presses 发布 in App Store Connect; if rejected, read the message in App 审核. Ship **before 2027-03-29** (Memory Palace links in 1.1.0 start expiring). After it is live, merge `feature/multi-pet` into `main` and push. Not verified on a phone: two pets on the Lock Screen, real AI note and Save Image in the recap, battery/memory/reduce motion. **The app repo must stay public** (GitHub Issues is the App Store Support URL).
 
 **Waiting on the user:**
-- Press 发布 after approval (item 1).
-- Optional, not urgent: ask GitHub Support (as Oscar-HHY) to purge cached old commits of `pet-companion`. Old commit ids still open by direct link; they show personal details and an old reviewer password that no account uses any more (checked in the database 2026-12-24).
-- Optional: ask Aliyun/Tencent Cloud filing support whether an individual developer can file an app with community, chat and AI. Do not start a mainland migration before that answer.
-- Local backup of the old history and secrets: `~/Desktop/Pet_Companionship_backup_20261224` (never upload).
+- Look in App Store Connect whether 1.2.0 is approved, then press 发布 (carry-over).
+- Optional (carry-over): ask GitHub Support (as Oscar-HHY) to purge cached old commits of `pet-companion`; they still open by direct link and show personal details and an unused old reviewer password.
+- Optional (carry-over): ask Aliyun/Tencent Cloud filing support whether an individual may file an app with community, chat and AI. No mainland migration before that answer.
+- Local backup of old history and secrets: `~/Desktop/Pet_Companionship_backup_20261224` (never upload).
 
 - **Unlimited generation list** (`public.ai_unlimited_users`, server-only): listed accounts skip the 10-per-24h picture limit (chat 30/day and OCR 20/day unchanged). **Add others only when the user names the account**: `insert into public.ai_unlimited_users (user_id) select id from auth.users where email = '<email>';`
 - **Simulator widget tests**: sign with "Apple Development" (ad hoc signing makes the pet choice fail). To see another time of day, boot with `SIMCTL_CHILD_TZ=<zone> xcrun simctl boot <id>`. The simulator's App Group still holds test pets (虎虎, 蓝蓝, 小白): don't open the normal app there with a real account.
@@ -61,11 +61,6 @@ Main app `ios/mobileapp/Info.plist` **hardcodes `CFBundleVersion`**; the Live Ac
 1. `sed -i '' 's/CURRENT_PROJECT_VERSION = N;/CURRENT_PROJECT_VERSION = N+1;/g' ios/mobileapp.xcodeproj/project.pbxproj`
 2. `/usr/libexec/PlistBuddy -c "Set :CFBundleVersion N+1" ios/mobileapp/Info.plist`
 
-### ⚠ Xcode signing gotchas
-- "Personal Team is not enrolled" → Xcode cached pre-enrollment state: ⌘Q Xcode and reopen.
-- "No Accounts" → sign in at Xcode → Settings → Accounts.
-- "PLA Update available" → accept the new agreement at developer.apple.com (may require ID verification in the Apple Developer app; contact Developer Support if there is no entry).
-
 ---
 
 ## Decisions already locked in
@@ -87,22 +82,32 @@ Main app `ios/mobileapp/Info.plist` **hardcodes `CFBundleVersion`**; the Live Ac
 | `pets` | several pets per user since 1.2.0 |
 | Storage | `pets`, `avatars` public; `memory_media`, `medical_reports` private (signed URLs); paths `${userId}/…`, owner-folder-scoped writes |
 | AI | Volcengine Ark (see above); data leaves Seoul to Beijing for AI processing — disclosed in-app + PRIVACY.md §4 |
-| Mainland China App Store | **Not pursued** — needs ICP备案 + App备案 + mainland backend (PIPL). Est. cost if ever: Aliyun 2C4G ≈ ¥199–298/yr (+ RDS ≈ ¥228/yr); the real work is migrating ~19 files / ~98 `.from()` calls / auth / storage / realtime / 4 edge functions; ICP may need a company entity. Moving the database alone is not enough (checked 2026-12-24): App Store Connect also asks for a security assessment report and an AIGC declaration (existing mainland apps by 2027-01-31); an app that only calls a filed model usually needs 登记, to confirm with the local 网信办; community/chat needs moderation, and whether an individual may file such an app is unconfirmed. Recommendation: stay on Supabase; if migrating, self-host Supabase on a CN cloud. |
+| Mainland China App Store | **Not pursued**: needs ICP and app filing, a mainland backend, and maybe a company entity. Details: grep "Mainland China row" in the archive |
 
 ---
 
-v1.1.1 (build 6, deworming reminders etc., inside 1.2.0): details in `HANDOFF_ARCHIVE.md`.
+## Next update — session 20 (2026-12-30), code written, not run
 
-## v1.2.0 (build 8) — done in code, session 18 (2026-12-23)
+User decisions: the calendar is our own widget only (no Apple Calendar sync); the theme colour changes the **whole app**; plans are per pet and the setup page must stress which pet it is for; "also apply to other pets" is optional.
 
-- **Widget** `PetWidget.swift` (small, medium, Lock Screen circular + rectangular): pose and mood follow the time of day; medium shows the next vaccination/deworming; tap to pat on iOS 17+.
-- **Shared data**: App Group `group.com.beichen.petcompanion`, folder `PetCompanion/` (`pet.json` + 480 px pictures + `live_` 110 px ones). Written by `petWidget.ts` → native `syncPet` on launch, foreground and data changes; `clearPet` on sign-out. `pets` is already an array for multi-pet.
-- **Animated widget** (small/medium): WidgetKit has no free-running animation, but `Text(date, style: .timer)` ticks each second. `PetLick/PetMeow/PetBreath.ttf` (made by `mobile_app/scripts/make-widget-fonts.py`) draw only the last digit as a square or blank; used as a mask they toggle frame 2. Public APIs only, but an iOS update could break it; the 10-minute action rotation (lick/pose/meow/lick/pose/sleep, asleep 22:00–07:00) still works then. Frames come from one generated 2x2 "idle" sheet (sit, mouth open, lick, asleep), cropped and aligned in `SharedPetStore.writeIdle`; breathing is a local 3% stretch. Lock Screen widgets stay still.
-- **Idle sheet generation takes 50–75 s; two at once hit Supabase's 150 s limit** (546), so the function gives up at 140 s with `upstream_timeout`.
-- **Widget gotcha**: an image with `widgetAccentedRenderingMode(.accentedDesaturated)` inside a `Button(intent:)` label makes taps open the app. Keep the transparent button on top of the picture. The log line "Failed to fetch metadata for …Intent" is harmless.
-- **Known gaps**: if the app is killed during a companion session, the Live Activity keeps running and the app no longer shows it (starting a new one replaces it). `pets.pixel_avatar_url` is a temporary Ark URL, so avatars are lost on reinstall or a new phone; upload them to Storage (good fit for multi-pet).
+| Part | Files (`mobile_app/src` unless noted) | Behaviour |
+|---|---|---|
+| Theme | `theme/petTheme.ts`, `context/SettingsContext.tsx`, most screens | Colour follows the current pet. Login, register, EULA and semantic colours (errors etc.) unchanged |
+| Calendar | `components/CareCalendar.tsx`, `utils/careCalendar.ts`, `utils/activityActions.ts` | Replaces the 日常互动/最近记录 panel; all pets, states done / due / missed; back-fill up to 30 days |
+| Plans | `components/CarePlanSection.tsx`, `utils/carePlans.ts`, `PetDatabaseService.ts` | Daily (minutes goal for walk/play) or every 1–24 months; monthly due date counts from the last record; reminder on by default (20:00 daily, 09:00 monthly) |
+| Reminders | `services/dewormingReminders.ts`, `services/notifications.ts`, `utils/deworming.ts`; `ios/mobileapp/AppDelegate.swift`, `plugins/reminderCleanup.swift.inc` | An uncleared deworming or monthly-plan reminder is dropped after 7 days (`GRACE_DAYS`), shown as 未完成, then returns on the next cycle date |
+| Widget | `services/petWidget.ts`; `ios/CompanionLiveActivityExtension/CareCalendarWidget.swift`, `SharedPetStore.swift` | Large = month, medium = this week. Daily plans show only today's item as text, no dots |
 
-**Maintainability (not started):** baseline migration for the core tables (only in local `schema.sql`) + align 7 older migration filenames with the remote versions (don't `db push` until then); CI with tsc/ESLint/RLS tests; install CocoaPods, then align Expo deps (`npx expo install --check`; `expo-file-system` is 55, SDK 54 expects 19); split `PetDatabaseService.ts` by domain and merge its 5 copies of the upload code; split big screens only when touching them.
+- **Notification limits**: iOS keeps 64 pending; we use at most 60 including vaccinations. With many daily plans, a plan falls back to a fixed daily repeat that rings even when already done.
+- **Delivered-notification cleanup is best effort**: iOS decides when the background task (`com.beichen.petcompanion.reminder-cleanup`) runs, so removal can be later than 7 days if the app isn't opened.
+- `AppDelegate.swift` and `Info.plist` changes are mirrored in `plugins/withLiveActivities.js` and `app.json`; change both sides together.
+- **Codex reported, not rerun by Claude**: temporary Node assertions for the 7-day rule, 31 January chain, minutes total and widget range. They are not in the repo.
+
+## v1.2.0 — still useful
+
+- Shared data: App Group `group.com.beichen.petcompanion`, folder `PetCompanion/` (`pet.json` + pictures), written by `petWidget.ts` → native `syncPet`; `clearPet` on sign-out.
+- **Known gaps**: if the app is killed during a companion session, the Live Activity keeps running and the app no longer shows it. `pets.pixel_avatar_url` is a temporary Ark URL, so avatars are lost on reinstall or a new phone.
+- Widget animation, idle sheet timing and the `Button(intent:)` gotcha: grep "v1.2.0 (build 8)" in `HANDOFF_ARCHIVE.md`.
 
 ---
 
@@ -113,17 +118,13 @@ v1.1.1 (build 6, deworming reminders etc., inside 1.2.0): details in `HANDOFF_AR
 1. **Supabase Free tier**: auto-pauses after ~1 week idle; **no automated backups**. Consider Pro ($25/mo) before growth.
 2. **Leaked-password protection**: Pro-only, can't enable on Free.
 3. **Performance advisors** (not bugs at current scale): 63 RLS policies call `auth.uid()` per row (wrap as `(select auth.uid())`), 11 unindexed FKs (chat_messages, post_comments, memory_*, friendships, profile_visits).
-4. **Forgot-password email**: Free built-in SMTP is rate-limited → configure custom SMTP (e.g. Brevo) — server-side, no re-review.
-5. `EMAIL_CONFIRM_REDIRECT_URL` in `supabaseClient.ts` is still the Apple EULA placeholder (only matters if a link-based email flow is ever enabled; email confirmation is OFF, reset uses an 8-digit OTP).
-6. `app.json` permission strings still say "Pet Companion" (cosmetic).
-7. Rotate Supabase DB password (deferred).
-8. Monetization: v1.x later, freemium subscription preferred over ads.
-10. Leftover partial CocoaPods gem install in `~/.gem` (from a failed `gem install cocoapods` on system Ruby 2.6, session 14) — harmless; CocoaPods is still NOT usable on this Mac, so no new native modules (e.g. expo-image-manipulator for photo downscaling) until it is installed (needs a newer Ruby, e.g. Homebrew).
+More open items (SMTP, permission strings, DB password rotation, monetization, CocoaPods), maintainability to-dos and Xcode signing gotchas: end of `HANDOFF_ARCHIVE.md`. CocoaPods is not usable on this Mac, so no new native modules.
 
 ---
 
 ## Git
 
+- `feature/calendar-theme` branches from `feature/multi-pet` (`69450a3`); first pushed 2026-12-30.
 - `origin/main` (`Oscar-HHY/pet-companion`, public): `main` and `feature/multi-pet` pushed 2026-12-24. **Wrap-up commits are pushed automatically** after a secrets check (user rule, 2026-12-24); no force-push. The repo stays public (user decision). History was rewritten once on 2026-12-24 to remove personal details, so older commit ids no longer match; commits use the GitHub noreply address (repo-local `user.email`).
 - Git auth: global `credential.https://github.com.helper` → `gh auth git-credential` (gh logged in as **Oscar-HHY**), set 2026-10-16. The macOS keychain still has an old **Oscar2721** GitHub credential with no access to these repos; it is no longer used for github.com.
 - Untracked `ChatGPT Image Oct 11, 2026, 03_27_57 PM.png` in repo root belongs to the user — leave it.
