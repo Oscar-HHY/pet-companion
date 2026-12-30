@@ -1,12 +1,12 @@
 # Pet Companion (萌宠无忧) — Handoff
 
-**Last updated:** 2026-12-30 (session 20)
-**Status:** v1.1.0 (build 5) is live. v1.2.0 (build 8, `b932910` on `feature/multi-pet`) was submitted for review 2026-12-24; its current review state was not checked this session. **The next update (calendar, care plans, pet theme colours, calendar widget) is written on branch `feature/calendar-theme`: `tsc` and the simulator build pass, but nothing has been run yet, and the database changes are NOT applied.**
+**Last updated:** 2026-12-30 (session 21)
+**Status:** v1.1.0 (build 5) is live. v1.2.0 (build 8, `b932910` on `feature/multi-pet`) was submitted for review 2026-12-24; its current review state was not checked this session. **The next update (calendar, care plans, pet theme colours, calendar widget) is on branch `feature/calendar-theme`. Its database changes and `delete-account` v12 are live (2026-12-30); the app opens in the simulator (login screen), but no feature has been tried on screen yet.**
 
 **Next step (continue here), on `feature/calendar-theme`:**
-1. Apply to live Supabase, in this order (additive only): `20261231090000_pet_theme_color.sql` (`pets.theme_color`; without it saving a pet fails), then `20261231100000_care_plans.sql` (table, RLS, `set_record_pet` trigger). Check with `get_advisors`. Then deploy `delete-account` (now also deletes `care_plans`; deploy only after the table exists).
+1. **Fix `hermesc` before any Release or device build.** macOS kills it (exit 137) and the build may then find it deleted; Debug builds are not affected. Known fix: grep "hermesc" in `HANDOFF_ARCHIVE.md`. Not applied: it replaces a program macOS blocked, so get the user's OK first.
 2. Run it in the simulator, then on the phone: theme on every screen, light and dark; calendar with two pets; add, edit, delete a plan and "also apply to"; reminders arriving; the calendar widget in medium and large.
-3. Check these known unknowns: large widget in a 6-week month on the smallest iPhone (may overflow); tinted Home Screen mode (dots rely on filled vs hollow); background cleanup of delivered reminders on a real phone.
+3. Check these known unknowns: tinted Home Screen mode (dots rely on filled vs hollow); background cleanup of delivered reminders on a real phone.
 4. Do not bump the version or archive until 1.2.0 is out. Build must be **9+**.
 
 **1.2.0 release:** release mode is Manual, so after approval the user presses 发布 in App Store Connect; if rejected, read the message in App 审核. Ship **before 2027-03-29** (Memory Palace links in 1.1.0 start expiring). After it is live, merge `feature/multi-pet` into `main` and push. Not verified on a phone: two pets on the Lock Screen, real AI note and Save Image in the recap, battery/memory/reduce motion. **The app repo must stay public** (GitHub Issues is the App Store Support URL).
@@ -86,7 +86,7 @@ Main app `ios/mobileapp/Info.plist` **hardcodes `CFBundleVersion`**; the Live Ac
 
 ---
 
-## Next update — session 20 (2026-12-30), code written, not run
+## Next update — session 20 (2026-12-30), backend live, screens not tried
 
 User decisions: the calendar is our own widget only (no Apple Calendar sync); the theme colour changes the **whole app**; plans are per pet and the setup page must stress which pet it is for; "also apply to other pets" is optional.
 
@@ -101,7 +101,9 @@ User decisions: the calendar is our own widget only (no Apple Calendar sync); th
 - **Notification limits**: iOS keeps 64 pending; we use at most 60 including vaccinations. With many daily plans, a plan falls back to a fixed daily repeat that rings even when already done.
 - **Delivered-notification cleanup is best effort**: iOS decides when the background task (`com.beichen.petcompanion.reminder-cleanup`) runs, so removal can be later than 7 days if the app isn't opened.
 - `AppDelegate.swift` and `Info.plist` changes are mirrored in `plugins/withLiveActivities.js` and `app.json`; change both sides together.
-- **Codex reported, not rerun by Claude**: temporary Node assertions for the 7-day rule, 31 January chain, minutes total and widget range. They are not in the repo.
+- **Checked in session 21**: `tsc` clean; Debug simulator build; 11 temporary logic tests (plans, 7-day rule, re-anchoring, daily goal, 6-week grid, two pets, reminder dates) in two time zones; `care_plans` access rules tested live in a rolled-back transaction; security advisors show nothing about the new table. The tests are not in the repo.
+- **Widget size**: rendered outside the Home Screen at default text size, a 6-week month with 4 pets fits (large 251 of 287 pt on the smallest iPhone, medium 99 of 116 pt). Larger text sizes not tried.
+- **Not checked**: `delete-account` v12 has not been called; the theme changes screen by screen were not reviewed.
 
 ## v1.2.0 — still useful
 
