@@ -52,19 +52,33 @@ export function activeDueRecords(list: Deworming[]) {
     !!row.next_due_date && !list.some(other => supersedes(other, row)));
 }
 
-export function reminderDates(row: Pick<Deworming, 'deworm_date' | 'next_due_date'>, now = new Date(), count = 12): string[] {
-  const due = row.next_due_date;
-  if (!due || !isValidDate(due)) return [];
+export function* cycleDates(anchor: string, step: number, first: number, from: string) {
+  if (!isValidDate(anchor) || !Number.isInteger(step) || step < 1) return;
+  const monthIndex = (s: string) => Number(s.slice(0, 4)) * 12 + Number(s.slice(5, 7));
+  const elapsed = monthIndex(from) - monthIndex(anchor);
+  for (let k = Math.max(first, Math.floor(elapsed / step)); ; k++) {
+    const day = addMonths(anchor, k * step);
+    if (!isValidDate(day)) return;
+    if (day >= from) yield day;
+  }
+}
+
+export function wormDates(row: Pick<Deworming, 'deworm_date' | 'next_due_date'>, from: string) {
+  const due = row.next_due_date ?? '';
   const interval = [1, 2, 3, 6].find(n => addMonths(row.deworm_date, n) === due);
-  const anchor = interval ? row.deworm_date : due;
-  const [year, month] = anchor.split('-').map(Number);
-  const elapsed = (now.getFullYear() - year) * 12 + now.getMonth() + 1 - month;
-  const step = interval ?? 1;
+  return cycleDates(interval && due ? row.deworm_date : due, interval ?? 1, interval ? 1 : 0, from);
+}
+
+export function reminderDates(row: Pick<Deworming, 'deworm_date' | 'next_due_date'>, now = new Date(), count = 12): string[] {
   const dates: string[] = [];
-  for (let k = Math.max(interval ? 1 : 0, Math.floor(elapsed / step)); dates.length < count; k++) {
-    const date = addMonths(anchor, k * step);
-    if (!isValidDate(date)) break;
-    if (reminderTime(date) > now) dates.push(date);
+  const from = localDay(now);
+  for (const day of wormDates(row, from)) {
+    if (dates.length >= count) break;
+    if (reminderTime(day) > now) dates.push(day);
   }
   return dates;
+}
+
+export function localDay(date: Date) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 }

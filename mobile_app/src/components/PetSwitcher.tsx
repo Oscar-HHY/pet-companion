@@ -1,6 +1,7 @@
 import { usePets } from '../services/petStore';
+import { colors } from '../theme/colors';
 import React from 'react';
-import { Image, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Image, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { useSettings } from '../context/SettingsContext';
 import { useT } from '../i18n';
 import type { PetProfile } from '../services/PetDatabaseService';
@@ -19,6 +20,7 @@ export function PetSwitcher({ pets, selected, onSelect, onAdd, disabled }: {
       onPress={() => onSelect(p.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8,
         borderRadius: 20, backgroundColor: themeCardBg, borderWidth: 1, borderColor: selected === p.id ? themeTextColor : 'transparent' }}>
       {p.photo_url ? <Image source={{ uri: p.photo_url }} style={{ width: 24, height: 24, borderRadius: 12 }} /> : <Text>🐾</Text>}
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.theme_color ?? colors.primary }} />
       <Text style={{ color: themeTextColor }}>{p.name}</Text>
     </TouchableOpacity>)}
     {onAdd && <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled }}

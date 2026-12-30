@@ -3,6 +3,18 @@ import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { syncPetWidget } from '../services/petWidget';
 
+import { colors } from '../theme/colors';
+import { derive } from '../theme/petTheme';
+import { usePets } from '../services/petStore';
+
+const defaultBrand = {
+  hasPetColor: false,
+  themePrimary: colors.primary,
+  themePrimaryLight: colors.primaryLight,
+  themePrimaryMedium: colors.primaryMedium,
+  themeAccent: colors.primary,
+};
+
 const STORAGE_KEY = '@pet_companion_settings';
 
 export type Language = 'zh' | 'en';
@@ -30,7 +42,9 @@ function isDarkColor(hex: string): boolean {
   return luminance < 0.45;
 }
 
-interface SettingsContextType extends SettingsState {
+type BrandTheme = typeof defaultBrand;
+
+interface SettingsContextType extends SettingsState, BrandTheme {
   /** The user's raw selection ('auto' or a hex color). Use in SettingsScreen for the picker. */
   themeBackgroundSetting: string;
   setThemeBackground: (color: string) => void;
@@ -50,6 +64,7 @@ const defaultSettings: SettingsState = {
 };
 
 export const SettingsContext = createContext<SettingsContextType>({
+  ...defaultBrand,
   ...defaultSettings,
   themeBackgroundSetting: THEME_AUTO,
   setThemeBackground: () => {},
@@ -77,9 +92,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   }, [settings.themeBackground, systemScheme]);
 
   const isDark = useMemo(() => isDarkColor(resolvedThemeBackground), [resolvedThemeBackground]);
-  const themeTextColor = isDark ? '#f1f5f9' : '#0f172a';
-  const themeSecondaryText = isDark ? '#94a3b8' : '#64748b';
-  const themeCardBg = isDark ? '#1e1e1e' : '#ffffff';
+  const primary = usePets().selectedPet?.theme_color;
+  const palette = useMemo(() => derive(primary, isDark), [primary, isDark]);
 
   useEffect(() => {
     (async () => {
@@ -132,23 +146,21 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     });
   }, [persist]);
 
-  return (
-    <SettingsContext.Provider
-      value={{
-        ...settings,
-        themeBackground: resolvedThemeBackground,
-        themeBackgroundSetting: settings.themeBackground,
-        setThemeBackground,
-        setLanguage,
-        setFontSizeMultiplier,
-        loaded,
-        isDark,
-        themeTextColor,
-        themeSecondaryText,
-        themeCardBg,
-      }}
-    >
-      {children}
-    </SettingsContext.Provider>
-  );
+  const value = useMemo(() => ({
+    ...settings,
+    themeBackgroundSetting: settings.themeBackground,
+    themeBackground: palette?.background ?? resolvedThemeBackground,
+    themeCardBg: palette?.card ?? (isDark ? '#1e1e1e' : '#ffffff'),
+    themeTextColor: palette?.text ?? (isDark ? '#f1f5f9' : '#0f172a'),
+    themeSecondaryText: palette?.secondaryText ?? (isDark ? '#94a3b8' : '#64748b'),
+    hasPetColor: !!palette,
+    themePrimary: palette && primary ? primary : defaultBrand.themePrimary,
+    themePrimaryLight: palette?.primaryLight ?? defaultBrand.themePrimaryLight,
+    themePrimaryMedium: palette?.primaryMedium ?? defaultBrand.themePrimaryMedium,
+    themeAccent: palette?.accent ?? defaultBrand.themeAccent,
+    setThemeBackground, setLanguage, setFontSizeMultiplier, loaded, isDark,
+  }), [settings, palette, primary, resolvedThemeBackground, isDark, setThemeBackground,
+    setLanguage, setFontSizeMultiplier, loaded]);
+
+  return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

@@ -28,8 +28,9 @@ interface Props {
 export default function ReportModal({
   visible, onClose, reporterId, contentType, contentId,
 }: Props) {
+  const styles = useStyles();
   const t = useT();
-  const { themeCardBg, themeTextColor, themeSecondaryText } = useSettings();
+  const { themeAccent, themeCardBg, themeTextColor, themeSecondaryText } = useSettings();
   const [reasonKey, setReasonKey] = useState<string | null>(null);
   const [details, setDetails] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -93,7 +94,7 @@ export default function ReportModal({
                 <MaterialIcons
                   name={selected ? 'radio-button-checked' : 'radio-button-unchecked'}
                   size={20}
-                  color={selected ? colors.primary : colors.slate400}
+                  color={selected ? themeAccent : colors.slate400}
                 />
                 <Text style={[styles.reasonText, { color: themeTextColor }]}>{t(k)}</Text>
               </TouchableOpacity>
@@ -132,7 +133,7 @@ export default function ReportModal({
   );
 }
 
-const styles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
   dismiss: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: {
@@ -164,9 +165,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.softCream,
     height: 80, marginTop: 12, marginBottom: 16,
   },
-  submitBtn: {
-    backgroundColor: colors.primary, borderRadius: 14, paddingVertical: 14,
-    alignItems: 'center',
-  },
   submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 });
+
+function useStyles() {
+  const { themePrimary } = useSettings();
+  return React.useMemo(() => ({ ...staticStyles, ...StyleSheet.create({
+    submitBtn: {
+      backgroundColor: themePrimary, borderRadius: 14, paddingVertical: 14,
+      alignItems: 'center',
+    },
+  }) }), [themePrimary]);
+}

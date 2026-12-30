@@ -16,6 +16,7 @@ export interface PetProfile {
   age: string;
   bio: string;
   photo_url: string | null;
+  theme_color?: string | null;
   pixel_avatar_url?: string | null;
   status: string;
   updated_at?: string;
@@ -28,6 +29,42 @@ export interface PetActivity {
   action_type: string;
   duration_seconds?: number | null;
   created_at?: string;
+}
+
+export interface CarePlan {
+  id: string;
+  created_at?: string;
+  user_id: string;
+  pet_id: string;
+  kind: 'feed' | 'clean' | 'walk' | 'bath' | 'play';
+  interval_months: number | null;
+  minutes: number | null;
+  anchor_date: string;
+  remind_at: string | null;
+}
+
+function scheduleReminderSync() {
+  void import('./dewormingReminders').then(m => m.syncDewormingReminders());
+}
+
+export async function getCarePlans(userId: string): Promise<CarePlan[]> {
+  const { data, error } = await supabase.from('care_plans').select('*').eq('user_id', userId);
+  if (error) throw error;
+  return data;
+}
+
+export async function saveCarePlans(rows: Omit<CarePlan, 'id' | 'created_at'>[]) {
+  const { error } = await supabase.from('care_plans').upsert(rows, { onConflict: 'pet_id,kind' });
+  if (error) throw error;
+  scheduleReminderSync();
+  void syncPetWidget();
+}
+
+export async function deleteCarePlan(id: string) {
+  const { error } = await supabase.from('care_plans').delete().eq('id', id);
+  if (error) throw error;
+  scheduleReminderSync();
+  void syncPetWidget();
 }
 
 export interface HealthQuestionnaire {
@@ -94,7 +131,8 @@ export async function savePetProfile(
   petId: string | null,
   profileData: Omit<PetProfile, 'id' | 'owner_id' | 'created_at' | 'user_id' | 'updated_at'>,
 ): Promise<PetProfile> {
-  const values = { ...profileData, updated_at: new Date().toISOString() };
+  const { theme_color, ...profile } = profileData;
+  const values = { ...profile, ...(theme_color !== undefined && { theme_color }), updated_at: new Date().toISOString() };
   const table = supabase.from('pets');
   const { data, error } = await (petId ? table.update(values).eq('id', petId)
     : table.insert({ ...values, owner_id: userId }))
@@ -187,8 +225,10 @@ export async function addPetActivity(
   actionType: string,
   durationSeconds?: number,
   petId?: string,
+  createdAt?: string,
 ): Promise<PetActivity> {
   const row: Record<string, unknown> = { user_id: userId, ...(petId ? { pet_id: petId } : {}), action_type: actionType };
+  if (createdAt !== undefined) row.created_at = createdAt;
   if (typeof durationSeconds === 'number' && durationSeconds > 0) {
     row.duration_seconds = durationSeconds;
   }
@@ -199,14 +239,30 @@ export async function addPetActivity(
     .single();
   if (error) throw new Error(`记录活动失败: ${error.message}`);
   void syncPetWidget();
+  scheduleReminderSync();
   return data as PetActivity;
 }
 
-export async function getPetActivities(userId: string, limit = 20, petId?: string): Promise<PetActivity[]> {
+export async function getPetActivitiesBetween(userId: string, fromIso: string, toIso: string, kinds?: string[]): Promise<PetActivity[]> {
+  const rows: PetActivity[] = [];
+  const pageSize = 1000;
+  while (true) {
+    const query = supabase.from('pet_activities').select('*')
+      .eq('user_id', userId).gte('created_at', fromIso).lt('created_at', toIso)
+      .order('created_at').order('id').range(rows.length, rows.length + pageSize - 1);
+    const { data, error } = await (kinds ? query.in('action_type', kinds) : query);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if (!data || data.length < pageSize) return rows;
+  }
+}
+
+export async function getPetActivities(userId: string, limit = 20, petId?: string, kind?: string): Promise<PetActivity[]> {
   const { data, error } = await supabase
     .from('pet_activities')
     .select('*')
     .eq('user_id', userId)
+    .match(kind ? { action_type: kind } : {})
     .match(petId ? { pet_id: petId } : {})
     .order('created_at', { ascending: false })
     .limit(limit);
@@ -220,6 +276,7 @@ export async function deletePetActivity(activityId: number): Promise<void> {
     .delete()
     .eq('id', activityId);
   if (error) throw new Error(`删除活动失败: ${error.message}`);
+  scheduleReminderSync();
   void syncPetWidget();
 }
 

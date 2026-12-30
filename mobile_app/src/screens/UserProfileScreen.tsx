@@ -1,3 +1,4 @@
+import { currentWormDue } from '../utils/carePlans';
 import { usePets } from '../services/petStore';
 import React, { useState, useEffect, useCallback, useContext } from 'react';
 import {
@@ -46,10 +47,11 @@ function formatVisitTime(iso: string, t: (key: string) => string): string {
 }
 
 export default function UserProfileScreen() {
+  const styles = useStyles();
   const route = useRoute();
   const navigation = useNavigation<RootNav>();
   const { clearBadge, refreshBadge, pendingFriendCount } = useContext(BadgeContext);
-  const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark } = useSettings();
+  const { themeAccent, themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark } = useSettings();
   const t = useT();
   // Accept targetUserId from either tab params or stack params
   const targetUserId = (route.params as any)?.targetUserId as string | undefined;
@@ -494,7 +496,7 @@ export default function UserProfileScreen() {
         getUnreadComments(currentUserId),
         getVaccinations(currentUserId).catch(() => [] as Vaccination[]),
       ]);
-      setDueDewormings(Array.from(new Set(dewormings.map(r => r.pet_id))).flatMap(id => activeDueRecords(dewormings.filter(r => r.pet_id === id))).filter(row => daysUntil(row.next_due_date) <= 14)
+      setDueDewormings(Array.from(new Set(dewormings.map(r => r.pet_id))).flatMap(id => activeDueRecords(dewormings.filter(r => r.pet_id === id))).map(row => ({ ...row, next_due_date: currentWormDue(row) })).filter(row => row.next_due_date).filter(row => daysUntil(row.next_due_date) <= 14)
         .sort((a, b) => a.next_due_date.localeCompare(b.next_due_date)));
       setUnreadComments(comments);
 
@@ -520,7 +522,7 @@ export default function UserProfileScreen() {
   if (loading) {
     return (
       <View style={[styles.centered, { backgroundColor: themeBackground }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={themeAccent} />
       </View>
     );
   }
@@ -585,7 +587,7 @@ export default function UserProfileScreen() {
     <ScrollView
       style={[styles.container, { backgroundColor: themeBackground }]}
       contentContainerStyle={isSelf ? styles.scrollContent : styles.scrollContentVisitor}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={themeAccent} />}
     >
       {visitorsModal}
 
@@ -918,7 +920,7 @@ export default function UserProfileScreen() {
             onPress={() => setVisitorsModalVisible(true)}
           >
             <View style={styles.statIconWrap}>
-              <MaterialIcons name="visibility" size={18} color={colors.primary} />
+              <MaterialIcons name="visibility" size={18} color={themeAccent} />
             </View>
             <Text style={[styles.statNumber, { color: themeTextColor }]}>{visitors.length}</Text>
             <Text style={[styles.statLabel, { color: themeSecondaryText }]}>{t('user_visitors_label')}</Text>
@@ -1029,7 +1031,7 @@ export default function UserProfileScreen() {
       {isSelf && (
         <>
           <TouchableOpacity style={[styles.logoutBtn, { backgroundColor: themeCardBg }]} onPress={handleLogout} activeOpacity={0.7}>
-            <MaterialIcons name="logout" size={20} color={colors.primary} />
+            <MaterialIcons name="logout" size={20} color={themeAccent} />
             <Text style={styles.logoutText}>{t('user_logout')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -1231,7 +1233,7 @@ export default function UserProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { paddingBottom: 40 },
   scrollContentVisitor: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingBottom: 40, paddingHorizontal: 16 },
@@ -1258,12 +1260,6 @@ const styles = StyleSheet.create({
     borderRadius: 44, backgroundColor: 'rgba(0,0,0,0.4)',
     alignItems: 'center', justifyContent: 'center',
   },
-  cameraBadge: {
-    position: 'absolute', bottom: 0, right: 0,
-    width: 28, height: 28, borderRadius: 14,
-    backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 2, borderColor: colors.backgroundLight,
-  },
   avatarLabel: { fontSize: 18, fontWeight: '700', color: colors.warmWood },
   emailLabel: { fontSize: 12, color: colors.slate500, marginTop: 4 },
 
@@ -1283,7 +1279,6 @@ const styles = StyleSheet.create({
   },
   notifBadgeText: { fontSize: 10, fontWeight: '700', color: '#fff' },
   notifLabel: { fontSize: 15, fontWeight: '600', color: colors.slate900 },
-  notifReason: { fontSize: 12, fontWeight: '600', color: colors.primary, marginTop: 2 },
   notifPreview: { fontSize: 12, color: colors.slate500, lineHeight: 16, marginTop: 2 },
 
   // ── Social Stats Bar ──
@@ -1294,11 +1289,6 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(154,89,76,0.05)',
   },
   statItem: { alignItems: 'center', flex: 1 },
-  statIconWrap: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: 'rgba(236,55,19,0.1)',
-    alignItems: 'center', justifyContent: 'center', marginBottom: 6,
-  },
   statNumber: { fontSize: 18, fontWeight: '800', color: colors.slate900 },
   statLabel: { fontSize: 11, fontWeight: '500', color: colors.slate500, marginTop: 2 },
   statDivider: { width: 1, height: 40, backgroundColor: 'rgba(154,89,76,0.1)' },
@@ -1318,10 +1308,6 @@ const styles = StyleSheet.create({
   },
   infoLabel: { fontSize: 14, fontWeight: '600', color: colors.warmWood },
   infoValue: { fontSize: 14, color: colors.slate600, maxWidth: '60%', textAlign: 'right' },
-  editBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    backgroundColor: colors.primary, borderRadius: 14, paddingVertical: 14, marginTop: 20,
-  },
   editBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 
   // Edit mode
@@ -1331,10 +1317,6 @@ const styles = StyleSheet.create({
     fontSize: 15, color: colors.slate900, marginBottom: 16, backgroundColor: colors.white,
   },
   inputReadonly: { backgroundColor: colors.slate100, color: colors.slate500 },
-  saveBtn: {
-    backgroundColor: colors.primary, borderRadius: 14, paddingVertical: 14,
-    alignItems: 'center', marginTop: 4,
-  },
   saveBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   cancelBtn: {
     alignItems: 'center', paddingVertical: 14, marginTop: 8,
@@ -1354,21 +1336,9 @@ const styles = StyleSheet.create({
   visitorActions: { width: '100%', marginTop: 8 },
 
   // Add friend
-  addFriendBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    marginTop: 12, marginHorizontal: 16, paddingVertical: 16,
-    backgroundColor: colors.primary, borderRadius: 14,
-  },
   addFriendText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 
   // Logout
-  logoutBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    marginTop: 24, marginHorizontal: 16, paddingVertical: 14,
-    backgroundColor: colors.softCream, borderRadius: 14,
-    borderWidth: 1, borderColor: 'rgba(236,55,19,0.15)',
-  },
-  logoutText: { fontSize: 15, fontWeight: '700', color: colors.primary },
 
   // ── Visitors Modal ──
   modalOverlay: {
@@ -1418,9 +1388,6 @@ const styles = StyleSheet.create({
   removeFriendText: { color: '#ef4444', fontSize: 15, fontWeight: '700' },
 
   // Friend request accept/reject
-  acceptBtn: {
-    backgroundColor: colors.primary, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 6, marginLeft: 8,
-  },
   acceptBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
   rejectBtn: {
     borderRadius: 8, paddingHorizontal: 14, paddingVertical: 6, marginLeft: 6,
@@ -1470,3 +1437,44 @@ const styles = StyleSheet.create({
   deleteCancelBtn: { marginTop: 12, paddingVertical: 8 },
   deleteCancelText: { fontSize: 14, fontWeight: '500' },
 });
+
+function useStyles() {
+  const { themePrimary, themeAccent, themePrimaryLight } = useSettings();
+  return React.useMemo(() => ({ ...staticStyles, ...StyleSheet.create({
+    cameraBadge: {
+      position: 'absolute', bottom: 0, right: 0,
+      width: 28, height: 28, borderRadius: 14,
+      backgroundColor: themePrimary, alignItems: 'center', justifyContent: 'center',
+      borderWidth: 2, borderColor: colors.backgroundLight,
+    },
+    notifReason: { fontSize: 12, fontWeight: '600', color: themeAccent, marginTop: 2 },
+    statIconWrap: {
+      width: 36, height: 36, borderRadius: 18,
+      backgroundColor: themePrimaryLight,
+      alignItems: 'center', justifyContent: 'center', marginBottom: 6,
+    },
+    editBtn: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+      backgroundColor: themePrimary, borderRadius: 14, paddingVertical: 14, marginTop: 20,
+    },
+    saveBtn: {
+      backgroundColor: themePrimary, borderRadius: 14, paddingVertical: 14,
+      alignItems: 'center', marginTop: 4,
+    },
+    addFriendBtn: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+      marginTop: 12, marginHorizontal: 16, paddingVertical: 16,
+      backgroundColor: themePrimary, borderRadius: 14,
+    },
+    logoutBtn: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+      marginTop: 24, marginHorizontal: 16, paddingVertical: 14,
+      backgroundColor: colors.softCream, borderRadius: 14,
+      borderWidth: 1, borderColor: themePrimary + '26',
+    },
+    logoutText: { fontSize: 15, fontWeight: '700', color: themeAccent },
+    acceptBtn: {
+      backgroundColor: themePrimary, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 6, marginLeft: 8,
+    },
+  }) }), [themePrimary, themeAccent, themePrimaryLight]);
+}

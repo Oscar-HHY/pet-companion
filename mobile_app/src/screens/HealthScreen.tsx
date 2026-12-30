@@ -59,8 +59,9 @@ export default function HealthScreen() {
 }
 
 function HealthContent({ selectedPet, pets, userId }: { selectedPet: PetProfile | null; pets: PetProfile[]; userId: string | null }) {
+  const styles = useStyles();
   const petId = selectedPet?.id;
-  const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg } = useSettings();
+  const { themeAccent, themeBackground, themeTextColor, themeSecondaryText, themeCardBg } = useSettings();
   const t = useT();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -296,12 +297,12 @@ function HealthContent({ selectedPet, pets, userId }: { selectedPet: PetProfile 
   const SectionHeader = ({ title, icon, sectionKey, onAdd }: { title: string; icon: string; sectionKey: string; onAdd: () => void }) => (
     <TouchableOpacity style={styles.sectionHeader} activeOpacity={0.7} onPress={() => toggleSection(sectionKey)}>
       <View style={styles.sectionHeaderLeft}>
-        <MaterialIcons name={icon as any} size={22} color={colors.primary} />
+        <MaterialIcons name={icon as any} size={22} color={themeAccent} />
         <Text style={[styles.sectionTitle, { color: themeTextColor }]}>{title}</Text>
       </View>
       <View style={styles.sectionHeaderRight}>
         <TouchableOpacity style={styles.addBtnSmall} onPress={onAdd} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <MaterialIcons name="add" size={18} color={colors.primary} />
+          <MaterialIcons name="add" size={18} color={themeAccent} />
         </TouchableOpacity>
         <MaterialIcons name={expandedSections[sectionKey] ? 'expand-less' : 'expand-more'} size={24} color={themeSecondaryText} />
       </View>
@@ -312,7 +313,7 @@ function HealthContent({ selectedPet, pets, userId }: { selectedPet: PetProfile 
     <SafeAreaView style={[styles.container, { backgroundColor: themeBackground }]}>
       {pets.length > 1 && <PetSwitcher pets={pets} selected={petId} onSelect={selectPet} />}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />} keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={themeAccent} />} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <Text style={[styles.headerTitle, { color: themeTextColor }]}>{t('health_title')}</Text>
           <Text style={[styles.headerSubtitle, { color: themeSecondaryText }]}>{t('health_subtitle')}</Text>
@@ -365,14 +366,14 @@ function HealthContent({ selectedPet, pets, userId }: { selectedPet: PetProfile 
                   {item.notes ? <Text style={[styles.recordDetail, { color: themeSecondaryText }]}>{t('health_notes_prefix')}{item.notes}</Text> : null}
                   {item.report_image_paths?.length ? (
                     <View style={styles.attachBadge}>
-                      <MaterialIcons name="attach-file" size={13} color={colors.primary} />
+                      <MaterialIcons name="attach-file" size={13} color={themeAccent} />
                       <Text style={styles.attachBadgeText}>{t('health_report_attached').replace('{n}', String(item.report_image_paths.length))}</Text>
                     </View>
                   ) : null}
                   <View style={styles.recordFooter}>
                     <Text style={styles.recordTime}>{fmtTime(item.updated_at || item.created_at)}{item.updated_at && item.updated_at !== item.created_at ? t('health_updated') : ''}</Text>
                     <TouchableOpacity style={styles.updateBtn} onPress={() => openMedicalModal(item)}>
-                      <MaterialIcons name="edit" size={14} color={colors.primary} />
+                      <MaterialIcons name="edit" size={14} color={themeAccent} />
                       <Text style={styles.updateBtnText}>{t('health_update_btn')}</Text>
                     </TouchableOpacity>
                   </View>
@@ -398,7 +399,7 @@ function HealthContent({ selectedPet, pets, userId }: { selectedPet: PetProfile 
                   }}
                   style={{ alignSelf: 'flex-end', paddingHorizontal: 8, paddingVertical: 4, marginBottom: 8 }}
                 >
-                  <Text style={{ fontSize: 11, color: colors.primary, fontWeight: '600' }}>🛠 Test reminder (15s)</Text>
+                  <Text style={{ fontSize: 11, color: themeAccent, fontWeight: '600' }}>🛠 Test reminder (15s)</Text>
                 </TouchableOpacity>
               )}
               {vaccineList.length === 0 ? (
@@ -490,7 +491,7 @@ function HealthContent({ selectedPet, pets, userId }: { selectedPet: PetProfile 
           <Text style={[styles.modalTitle, { color: themeTextColor }]}>{mEditingId ? t('health_update_medical') : t('health_add_medical')}</Text>
           <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 460 }}>
             <TouchableOpacity style={styles.reportUploadBtn} onPress={pickReportImages} disabled={saving || mExtracting}>
-              {mExtracting ? <ActivityIndicator color={colors.primary} size="small" /> : <MaterialIcons name="document-scanner" size={20} color={colors.primary} />}
+              {mExtracting ? <ActivityIndicator color={themeAccent} size="small" /> : <MaterialIcons name="document-scanner" size={20} color={themeAccent} />}
               <Text style={styles.reportUploadText}>{mExtracting ? t('health_report_extracting') : t('health_report_upload')}</Text>
             </TouchableOpacity>
             <Text style={[styles.reportHint, { color: themeSecondaryText }]}>{t('health_report_hint')}</Text>
@@ -562,34 +563,32 @@ function HealthContent({ selectedPet, pets, userId }: { selectedPet: PetProfile 
 }
 
 function EmptyCard({ icon, text, btnText, onPress }: { icon: string; text: string; btnText: string; onPress: () => void }) {
+  const { hasPetColor, themeAccent } = useSettings();
+  const styles = useStyles();
   return (
     <View style={styles.emptyModuleCard}>
-      <MaterialIcons name={icon as any} size={28} color="rgba(236,55,19,0.2)" />
+      <MaterialIcons name={icon as any} size={28} color={hasPetColor ? themeAccent : themeAccent + '33'} />
       <Text style={styles.emptyModuleTitle}>{text}</Text>
       <TouchableOpacity style={styles.emptyModuleButton} onPress={onPress}>
-        <MaterialIcons name="add" size={14} color={colors.primary} />
+        <MaterialIcons name="add" size={14} color={themeAccent} />
         <Text style={styles.emptyModuleButtonText}>{btnText}</Text>
       </TouchableOpacity>
     </View>
   );
 }
 
-export const styles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
   headerTitle: { fontSize: 28, fontWeight: '800' },
   headerSubtitle: { fontSize: 14, marginTop: 4 },
-  sectionCard: { marginHorizontal: 16, marginTop: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(236,55,19,0.05)', overflow: 'hidden' },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14 },
   sectionHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   sectionHeaderRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   sectionTitle: { fontSize: 16, fontWeight: '700' },
-  addBtnSmall: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
   sectionBody: { paddingHorizontal: 16, paddingBottom: 16 },
   emptyModuleCard: { alignItems: 'center', paddingVertical: 24, borderRadius: 12 },
   emptyModuleTitle: { fontSize: 14, color: colors.slate400, marginTop: 8, marginBottom: 12 },
-  emptyModuleButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: colors.primaryLight },
-  emptyModuleButtonText: { fontSize: 13, fontWeight: '600', color: colors.primary },
   recordCard: { borderRadius: 12, padding: 14, marginBottom: 10, backgroundColor: 'rgba(128,128,128,0.06)' },
   recordHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
   recordSymptom: { fontSize: 15, fontWeight: '700' },
@@ -598,13 +597,7 @@ export const styles = StyleSheet.create({
   recordDetail: { fontSize: 13, marginTop: 3 },
   recordTime: { fontSize: 11, color: colors.slate400, marginTop: 8 },
   recordFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
-  updateBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: colors.primaryLight },
-  updateBtnText: { fontSize: 12, fontWeight: '600', color: colors.primary },
   deleteBtn: { marginLeft: 10, padding: 4 },
-  attachBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: colors.primaryLight },
-  attachBadgeText: { fontSize: 11, fontWeight: '600', color: colors.primary },
-  reportUploadBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.primary, backgroundColor: colors.primaryLight },
-  reportUploadText: { fontSize: 14, fontWeight: '700', color: colors.primary },
   reportHint: { fontSize: 11, marginTop: 6, textAlign: 'center' },
   reportThumbWrap: { marginRight: 4, paddingTop: 6, paddingRight: 6 },
   reportThumb: { width: 64, height: 64, borderRadius: 8 },
@@ -622,10 +615,26 @@ export const styles = StyleSheet.create({
   modalCard: { width: '100%', maxWidth: 420, borderRadius: 20, padding: 24, shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 24, elevation: 10 },
   modalTitle: { fontSize: 20, fontWeight: '800', marginBottom: 16, textAlign: 'center' },
   modalLabel: { fontSize: 13, fontWeight: '600', marginBottom: 6, marginTop: 12 },
-  modalInput: { height: 48, backgroundColor: 'rgba(128,128,128,0.06)', borderWidth: 1, borderColor: 'rgba(236,55,19,0.1)', borderRadius: 12, paddingHorizontal: 14, fontSize: 14 },
   modalActions: { flexDirection: 'row', gap: 12, marginTop: 20 },
   modalCancelBtn: { flex: 1, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(128,128,128,0.08)' },
   modalCancelText: { fontSize: 15, fontWeight: '600', color: colors.slate600 },
-  modalSaveBtn: { flex: 1, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, shadowColor: colors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 4 },
   modalSaveText: { fontSize: 15, fontWeight: '700', color: '#fff' },
 });
+
+export function useStyles() {
+  const { themePrimary, themePrimaryLight, themeAccent } = useSettings();
+  return React.useMemo(() => ({ ...staticStyles, ...StyleSheet.create({
+    sectionCard: { marginHorizontal: 16, marginTop: 16, borderRadius: 16, borderWidth: 1, borderColor: themePrimary + '0d', overflow: 'hidden' },
+    addBtnSmall: { width: 28, height: 28, borderRadius: 14, backgroundColor: themePrimaryLight, alignItems: 'center', justifyContent: 'center' },
+    emptyModuleButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: themePrimaryLight },
+    emptyModuleButtonText: { fontSize: 13, fontWeight: '600', color: themeAccent },
+    updateBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: themePrimaryLight },
+    updateBtnText: { fontSize: 12, fontWeight: '600', color: themeAccent },
+    attachBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: themePrimaryLight },
+    attachBadgeText: { fontSize: 11, fontWeight: '600', color: themeAccent },
+    reportUploadBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: themePrimary, backgroundColor: themePrimaryLight },
+    reportUploadText: { fontSize: 14, fontWeight: '700', color: themeAccent },
+    modalInput: { height: 48, backgroundColor: 'rgba(128,128,128,0.06)', borderWidth: 1, borderColor: themePrimaryLight, borderRadius: 12, paddingHorizontal: 14, fontSize: 14 },
+    modalSaveBtn: { flex: 1, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: themePrimary, shadowColor: themePrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 4 },
+  }) }), [themePrimary, themePrimaryLight, themeAccent]);
+}

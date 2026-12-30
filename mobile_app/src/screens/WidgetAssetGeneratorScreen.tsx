@@ -39,8 +39,9 @@ export default function WidgetAssetGeneratorScreen({ navigation }: any) {
   return <Generator key={selectedPet?.id ?? userId} {...{ navigation, pets, selectedPet, userId }} />;
 }
 function Generator({ navigation, pets, selectedPet, userId }: { navigation: any; pets: PetProfile[]; selectedPet: PetProfile | null; userId: string | null }) {
+  const styles = useStyles();
   const avatarKey = selectedPet?.id ?? userId;
-  const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark } = useSettings();
+  const { hasPetColor, themeAccent, themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark } = useSettings();
   const t = useT();
 
   const currentUser = useRef<string | null>(null);
@@ -283,7 +284,7 @@ function Generator({ navigation, pets, selectedPet, userId }: { navigation: any;
           <View style={styles.previewCircle}>
             {generating ? (
               <View style={styles.placeholder}>
-                <ActivityIndicator size="large" color={colors.primary} />
+                <ActivityIndicator size="large" color={themeAccent} />
                 <Text style={[styles.placeholderTitle, { color: themeTextColor }]}>{t(drawing ? `widget_${drawing}_wait` : selectedType === 'idle' ? 'widget_idle_generating' : 'widget_generating')}</Text>
                 {!drawing && <Text style={[styles.placeholderDesc, { color: themeSecondaryText }]}>{t(selectedType === 'idle' ? 'widget_idle_wait' : 'widget_generating_desc')}</Text>}
               </View>
@@ -293,7 +294,7 @@ function Generator({ navigation, pets, selectedPet, userId }: { navigation: any;
               <PetAvatar imageUrl={currentAvatar} status="happy" size={180} />
             ) : (
               <View style={styles.placeholder}>
-                <MaterialIcons name="auto-awesome" size={48} color="rgba(236,55,19,0.25)" />
+                <MaterialIcons name="auto-awesome" size={48} color={hasPetColor ? themeAccent : themeAccent + '40'} />
                 <Text style={[styles.placeholderTitle, { color: themeTextColor }]}>{t('widget_manager_no_avatar_title')}</Text>
                 <Text style={[styles.placeholderDesc, { color: themeSecondaryText }]}>{t('widget_manager_no_avatar_desc')}</Text>
               </View>
@@ -320,7 +321,7 @@ function Generator({ navigation, pets, selectedPet, userId }: { navigation: any;
         {/* ── 操作按钮 ── */}
         <View style={styles.actions}>
           <TouchableOpacity style={styles.uploadButton} activeOpacity={0.85} onPress={pickImage} disabled={generating}>
-            <MaterialIcons name="photo-library" size={20} color={colors.primary} />
+            <MaterialIcons name="photo-library" size={20} color={themeAccent} />
             <Text style={styles.uploadButtonText}>{sourcePhoto ? t('widget_reupload') : t('widget_upload')}</Text>
           </TouchableOpacity>
 
@@ -374,7 +375,7 @@ function Generator({ navigation, pets, selectedPet, userId }: { navigation: any;
             t('widget_manager_tip_dynamic_island'),
           ].map((tip, i) => (
             <View key={i} style={styles.tipRow}>
-              <MaterialIcons name="lightbulb" size={14} color={colors.primary} />
+              <MaterialIcons name="lightbulb" size={14} color={themeAccent} />
               <Text style={[styles.tipText, { color: themeSecondaryText }]}>{tip}</Text>
             </View>
           ))}
@@ -387,14 +388,10 @@ function Generator({ navigation, pets, selectedPet, userId }: { navigation: any;
 // ============================================================
 // Styles
 // ============================================================
-const styles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingHorizontal: 20, paddingBottom: 40 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
-  backButton: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: colors.white,
-    alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(236,55,19,0.08)',
-  },
   title: { fontSize: 20, fontWeight: '800' },
   subtitle: { fontSize: 13, lineHeight: 20, marginBottom: 20 },
 
@@ -414,45 +411,18 @@ const styles = StyleSheet.create({
   progressText: { fontSize: 11, textAlign: 'center', marginBottom: 16 },
 
   // ── 预览区 ──
-  previewCard: {
-    width: '100%', alignItems: 'center', borderRadius: 20,
-    paddingVertical: 28, paddingHorizontal: 20, marginBottom: 16,
-    borderWidth: 1, borderColor: 'rgba(236,55,19,0.08)',
-  },
   previewLabel: { fontSize: 12, fontWeight: '600', letterSpacing: 0.5, marginBottom: 20 },
   previewCircle: { alignItems: 'center', justifyContent: 'center' },
-  placeholder: {
-    width: 180, height: 180, borderRadius: 90,
-    backgroundColor: 'rgba(236,55,19,0.04)', borderWidth: 2,
-    borderColor: 'rgba(236,55,19,0.12)', borderStyle: 'dashed',
-    alignItems: 'center', justifyContent: 'center',
-  },
   placeholderTitle: { fontSize: 15, fontWeight: '700', marginTop: 8 },
   placeholderDesc: { fontSize: 11, marginTop: 4 },
 
   // ── 原图 ──
-  sourcePreview: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16,
-    borderRadius: 12, padding: 10, borderWidth: 1, borderColor: 'rgba(236,55,19,0.08)',
-  },
   sourceThumbnail: { width: 48, height: 48, borderRadius: 10 },
   sourceRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sourceText: { fontSize: 13, fontWeight: '500', color: colors.green600 },
-  sourceChange: { fontSize: 11, color: colors.primary, fontWeight: '600', marginTop: 2 },
 
   // ── 按钮 ──
   actions: { gap: 12, marginBottom: 28 },
-  uploadButton: {
-    height: 52, borderRadius: 14, backgroundColor: colors.white,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    borderWidth: 1.5, borderColor: 'rgba(236,55,19,0.2)',
-  },
-  uploadButtonText: { fontSize: 15, fontWeight: '700', color: colors.primary },
-  generateButton: {
-    height: 52, borderRadius: 14, backgroundColor: colors.primary,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    shadowColor: colors.primary, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.25, shadowRadius: 12, elevation: 6,
-  },
   disabledButton: { opacity: 0.5 },
   generateButtonText: { fontSize: 15, fontWeight: '700', color: '#fff' },
   downloadButton: {
@@ -468,10 +438,47 @@ const styles = StyleSheet.create({
   removeButtonText: { fontSize: 14, fontWeight: '600', color: '#ef4444' },
 
   // ── Tips ──
-  tipsCard: {
-    borderRadius: 14, padding: 18, borderWidth: 1, borderColor: 'rgba(236,55,19,0.05)',
-  },
   tipsTitle: { fontSize: 14, fontWeight: '700', marginBottom: 12 },
   tipRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 8 },
   tipText: { fontSize: 12, flex: 1, lineHeight: 18 },
 });
+
+function useStyles() {
+  const { themePrimary, themeAccent, themePrimaryMedium } = useSettings();
+  return React.useMemo(() => ({ ...staticStyles, ...StyleSheet.create({
+    backButton: {
+      width: 36, height: 36, borderRadius: 18, backgroundColor: colors.white,
+      alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: themePrimary + '14',
+    },
+    previewCard: {
+      width: '100%', alignItems: 'center', borderRadius: 20,
+      paddingVertical: 28, paddingHorizontal: 20, marginBottom: 16,
+      borderWidth: 1, borderColor: themePrimary + '14',
+    },
+    placeholder: {
+      width: 180, height: 180, borderRadius: 90,
+      backgroundColor: themePrimary + '0a', borderWidth: 2,
+      borderColor: themePrimary + '1f', borderStyle: 'dashed',
+      alignItems: 'center', justifyContent: 'center',
+    },
+    sourcePreview: {
+      flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16,
+      borderRadius: 12, padding: 10, borderWidth: 1, borderColor: themePrimary + '14',
+    },
+    sourceChange: { fontSize: 11, color: themeAccent, fontWeight: '600', marginTop: 2 },
+    uploadButton: {
+      height: 52, borderRadius: 14, backgroundColor: colors.white,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+      borderWidth: 1.5, borderColor: themePrimaryMedium,
+    },
+    uploadButtonText: { fontSize: 15, fontWeight: '700', color: themeAccent },
+    generateButton: {
+      height: 52, borderRadius: 14, backgroundColor: themePrimary,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+      shadowColor: themePrimary, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.25, shadowRadius: 12, elevation: 6,
+    },
+    tipsCard: {
+      borderRadius: 14, padding: 18, borderWidth: 1, borderColor: themePrimary + '0d',
+    },
+  }) }), [themePrimary, themeAccent, themePrimaryMedium]);
+}

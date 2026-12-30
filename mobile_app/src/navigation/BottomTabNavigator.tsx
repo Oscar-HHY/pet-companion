@@ -37,7 +37,7 @@ function HamburgerButton() {
 
 export default function BottomTabNavigator() {
   const { unreadCount, unreadMsgCount } = useContext(BadgeContext);
-  const { themeBackground, isDark, themeTextColor, themeCardBg } = useSettings();
+  const { themeAccent, themePrimary, themeBackground, isDark, themeTextColor, themeCardBg } = useSettings();
   const t = useT();
 
   return (
@@ -47,7 +47,7 @@ export default function BottomTabNavigator() {
         headerLeft: () => <HamburgerButton />,
         headerStyle: { backgroundColor: themeBackground, elevation: 0, shadowOpacity: 0 },
         headerTitleStyle: { color: isDark ? '#f1f5f9' : colors.warmWood, fontWeight: '700' },
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: themeAccent,
         tabBarInactiveTintColor: isDark ? '#94a3b8' : colors.slate400,
         tabBarStyle: {
           backgroundColor: themeCardBg,
@@ -109,7 +109,7 @@ export default function BottomTabNavigator() {
             <MaterialIcons name="chat" size={size} color={color} />
           ),
           tabBarBadge: unreadMsgCount > 0 ? unreadMsgCount : undefined,
-          tabBarBadgeStyle: { backgroundColor: colors.primary, fontSize: 10 },
+          tabBarBadgeStyle: { backgroundColor: themePrimary, fontSize: 10 },
         }}
       />
       <Tab.Screen
@@ -121,7 +121,7 @@ export default function BottomTabNavigator() {
             <MaterialIcons name="person" size={size} color={color} />
           ),
           tabBarBadge: unreadCount > 0 ? unreadCount : undefined,
-          tabBarBadgeStyle: { backgroundColor: colors.primary, fontSize: 10 },
+          tabBarBadgeStyle: { backgroundColor: themePrimary, fontSize: 10 },
         }}
         listeners={({ navigation }) => ({
           tabPress: () => {

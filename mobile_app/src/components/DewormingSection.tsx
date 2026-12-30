@@ -1,3 +1,4 @@
+import { currentWormDue } from '../utils/carePlans';
 import type { PetProfile } from '../services/PetDatabaseService';
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -7,8 +8,7 @@ import { useT } from '../i18n';
 import { addDeworming, deleteDeworming, Deworming, DewormType } from '../services/PetDatabaseService';
 import { syncDewormingReminders } from '../services/dewormingReminders';
 import { activeDueRecords, addMonths, daysUntil, isValidDate, reminderDates, supersedes, todayStr } from '../utils/deworming';
-import type { styles as healthStyles } from '../screens/HealthScreen';
-import { colors } from '../theme/colors';
+import type { useStyles as useHealthStyles } from '../screens/HealthScreen';
 
 type Interval = 'none' | 'custom' | 1 | 2 | 3 | 6;
 interface Props {
@@ -19,14 +19,14 @@ interface Props {
   refresh: () => Promise<void>;
   confirmDelete: (label: string, remove: () => Promise<void>) => void;
   formatDateInput: (text: string) => string;
-  styles: typeof healthStyles;
+  styles: ReturnType<typeof useHealthStyles>;
   expanded: boolean;
   header: (open: () => void) => React.ReactNode;
 }
 
 export default function DewormingSection({ pet, userId, records, refresh, confirmDelete, formatDateInput, styles, expanded, header }: Props) {
   const t = useT();
-  const { themeCardBg, themeTextColor } = useSettings();
+  const { themePrimary, themeCardBg, themeTextColor } = useSettings();
   const [visible, setVisible] = useState(false);
   const [type, setType] = useState<DewormType>('both');
   const [date, setDate] = useState(todayStr);
@@ -86,7 +86,7 @@ export default function DewormingSection({ pet, userId, records, refresh, confir
   );
   const chip = (name: string, selected: boolean, press: () => void) => (
     <TouchableOpacity key={name} accessibilityRole="button" accessibilityState={{ selected }} disabled={saving}
-      style={[styles.emptyModuleButton, selected && { backgroundColor: colors.primary }]} onPress={press}>
+      style={[styles.emptyModuleButton, selected && { backgroundColor: themePrimary }]} onPress={press}>
       <Text style={[styles.emptyModuleButtonText, selected && { color: 'white' }]}>{name}</Text>
     </TouchableOpacity>
   );
@@ -98,7 +98,8 @@ export default function DewormingSection({ pet, userId, records, refresh, confir
         <Text style={styles.emptyModuleButtonText}>{t('dew_add')}</Text>
       </TouchableOpacity>}
       {records.map(row => {
-        const days = row.next_due_date ? daysUntil(row.next_due_date) : Infinity;
+        const next = active.has(row.id) ? currentWormDue(row) : row.next_due_date;
+        const days = next ? daysUntil(next) : Infinity;
         return <View key={row.id} style={styles.recordCard}>
           {active.has(row.id) && days <= 3 && <View style={styles.alertBanner}>
             <MaterialIcons name="warning" size={18} color="#dc2626" />
@@ -109,7 +110,7 @@ export default function DewormingSection({ pet, userId, records, refresh, confir
             <TouchableOpacity accessibilityLabel={t('delete')} style={styles.deleteBtn} onPress={() => confirmDelete(t('dew_title'), () => remove(row))}><MaterialIcons name="delete-outline" size={20} color="#dc2626" /></TouchableOpacity>
           </View>
           <Text style={[styles.recordDetail, textColor]}>{t('dew_date')} · {row.deworm_date}</Text>
-          {row.next_due_date && <Text style={[styles.recordDetail, textColor]}>{t('dew_next')}{row.next_due_date}</Text>}
+          {next && <Text style={[styles.recordDetail, textColor]}>{t('dew_next')}{next}</Text>}
         </View>;
       })}
     </View>}

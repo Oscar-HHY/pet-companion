@@ -17,9 +17,10 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export default function FriendsScreen() {
+  const styles = useStyles();
   const navigation = useNavigation<Nav>();
   const { refreshBadge } = useContext(BadgeContext);
-  const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg } = useSettings();
+  const { themeAccent, themeBackground, themeTextColor, themeSecondaryText, themeCardBg } = useSettings();
   const t = useT();
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [unreadMap, setUnreadMap] = useState<Record<string, number>>({});
@@ -88,7 +89,7 @@ export default function FriendsScreen() {
     );
   };
 
-  if (loading) return <View style={[styles.centered, { backgroundColor: themeBackground }]}><ActivityIndicator size="large" color={colors.primary} /></View>;
+  if (loading) return <View style={[styles.centered, { backgroundColor: themeBackground }]}><ActivityIndicator size="large" color={themeAccent} /></View>;
 
   return (
     <View style={[styles.container, { backgroundColor: themeBackground }]}>
@@ -97,7 +98,7 @@ export default function FriendsScreen() {
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         contentContainerStyle={friends.length === 0 ? styles.emptyContainer : styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={themeAccent} />}
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
             <MaterialIcons name="people-outline" size={48} color={colors.slate300} />
@@ -109,7 +110,7 @@ export default function FriendsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   container: { flex: 1 },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   listContent: { paddingVertical: 8 },
@@ -118,8 +119,14 @@ const styles = StyleSheet.create({
   avatar: { width: 48, height: 48, borderRadius: 24 },
   avatarPlaceholder: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.cardBeige, alignItems: 'center', justifyContent: 'center' },
   nickname: { flex: 1, fontSize: 16, fontWeight: '600' },
-  unreadBadge: { minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, marginRight: 4 },
   unreadText: { fontSize: 11, fontWeight: '700', color: '#fff' },
   emptyWrap: { alignItems: 'center', gap: 12 },
   emptyText: { fontSize: 14 },
 });
+
+function useStyles() {
+  const { themePrimary } = useSettings();
+  return React.useMemo(() => ({ ...staticStyles, ...StyleSheet.create({
+    unreadBadge: { minWidth: 20, height: 20, borderRadius: 10, backgroundColor: themePrimary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, marginRight: 4 },
+  }) }), [themePrimary]);
+}

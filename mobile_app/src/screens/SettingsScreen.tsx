@@ -31,15 +31,16 @@ const FONT_SIZE_OPTIONS: { labelKey: string; value: number }[] = [
 ];
 
 export default function SettingsScreen({ navigation }: any) {
+  const styles = useStyles();
   const t = useT();
-  const {
-    themeBackground, themeBackgroundSetting, themeTextColor, themeSecondaryText, themeCardBg, isDark,
+  const { themePrimary, themeAccent,
+    hasPetColor, themeBackground, themeBackgroundSetting, themeTextColor, themeSecondaryText, themeCardBg, isDark,
     language, fontSizeMultiplier,
     setThemeBackground, setLanguage, setFontSizeMultiplier,
   } = useSettings();
 
   const en = language === 'en';
-  const cardBorder = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(236,55,19,0.05)';
+  const cardBorder = isDark ? 'rgba(255,255,255,0.08)' : themePrimary + '0d';
   const toggleInactiveBg = isDark ? 'rgba(255,255,255,0.06)' : colors.backgroundLight;
 
   return (
@@ -61,7 +62,7 @@ export default function SettingsScreen({ navigation }: any) {
         {/* Theme Background */}
         <View style={[styles.sectionCard, { backgroundColor: themeCardBg, borderColor: cardBorder }]}>
           <Text style={[styles.sectionTitle, { fontSize: 16 * fontSizeMultiplier, color: themeTextColor }]}>
-            <MaterialIcons name="palette" size={18} color={colors.primary} />
+            <MaterialIcons name="palette" size={18} color={themeAccent} />
             {'  '}{en ? 'Theme Background' : '主题背景'}
           </Text>
           <View style={styles.optionGrid}>
@@ -82,7 +83,7 @@ export default function SettingsScreen({ navigation }: any) {
                       <MaterialIcons name="brightness-auto" size={20} color={colors.slate700} />
                     )}
                     {!isAuto && selected && (
-                      <MaterialIcons name="check" size={16} color={opt.value === '#221310' ? '#fff' : colors.primary} />
+                      <MaterialIcons name="check" size={16} color={opt.value === '#221310' ? '#fff' : themeAccent} />
                     )}
                   </TouchableOpacity>
                   <Text
@@ -95,12 +96,13 @@ export default function SettingsScreen({ navigation }: any) {
               );
             })}
           </View>
+          {hasPetColor && <Text style={{ color: themeSecondaryText }}>{t('pet_theme_hint')}</Text>}
         </View>
 
         {/* Language */}
         <View style={[styles.sectionCard, { backgroundColor: themeCardBg, borderColor: cardBorder }]}>
           <Text style={[styles.sectionTitle, { fontSize: 16 * fontSizeMultiplier, color: themeTextColor }]}>
-            <MaterialIcons name="language" size={18} color={colors.primary} />
+            <MaterialIcons name="language" size={18} color={themeAccent} />
             {'  '}{en ? 'Language' : '语言'}
           </Text>
           <View style={styles.toggleRow}>
@@ -129,7 +131,7 @@ export default function SettingsScreen({ navigation }: any) {
         {/* Font Size */}
         <View style={[styles.sectionCard, { backgroundColor: themeCardBg, borderColor: cardBorder }]}>
           <Text style={[styles.sectionTitle, { fontSize: 16 * fontSizeMultiplier, color: themeTextColor }]}>
-            <MaterialIcons name="format-size" size={18} color={colors.primary} />
+            <MaterialIcons name="format-size" size={18} color={themeAccent} />
             {'  '}{en ? 'Font Size' : '字体大小'}
           </Text>
           <View style={styles.toggleRow}>
@@ -169,7 +171,7 @@ export default function SettingsScreen({ navigation }: any) {
   );
 }
 
-const styles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingHorizontal: 20, paddingBottom: 40 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
@@ -195,9 +197,6 @@ const styles = StyleSheet.create({
     borderWidth: 2, borderColor: 'rgba(0,0,0,0.08)',
     alignItems: 'center', justifyContent: 'center',
   },
-  colorChipActive: {
-    borderColor: colors.primary, borderWidth: 2.5,
-  },
   colorLabel: { textAlign: 'center', marginTop: 6 },
   toggleRow: {
     flexDirection: 'row', gap: 10, flexWrap: 'wrap',
@@ -206,9 +205,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12,
     borderWidth: 1,
   },
-  toggleBtnActive: {
-    backgroundColor: colors.primary, borderColor: colors.primary,
-  },
   toggleBtnText: { fontWeight: '600' },
   toggleBtnTextActive: { color: '#fff' },
   previewText: {
@@ -216,3 +212,15 @@ const styles = StyleSheet.create({
     borderRadius: 10, padding: 12,
   },
 });
+
+function useStyles() {
+  const { themePrimary } = useSettings();
+  return React.useMemo(() => ({ ...staticStyles, ...StyleSheet.create({
+    colorChipActive: {
+      borderColor: themePrimary, borderWidth: 2.5,
+    },
+    toggleBtnActive: {
+      backgroundColor: themePrimary, borderColor: themePrimary,
+    },
+  }) }), [themePrimary]);
+}

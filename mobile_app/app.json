@@ -21,6 +21,8 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
+        "BGTaskSchedulerPermittedIdentifiers": ["com.beichen.petcompanion.reminder-cleanup"],
+        "UIBackgroundModes": ["fetch"],
         "ITSAppUsesNonExemptEncryption": false
       }
     },

@@ -26,6 +26,7 @@ type TabKey = 'diary' | 'video';
 
 // ─── Toast component ───────────────────────
 function Toast({ visible, message }: { visible: boolean; message: string }) {
+  const styles = useStyles();
   const opacity = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (visible) {
@@ -47,7 +48,8 @@ function Toast({ visible, message }: { visible: boolean; message: string }) {
 
 // ─── Main Component ────────────────────────
 export default function MemoryPalaceScreen() {
-  const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark } = useSettings();
+  const styles = useStyles();
+  const { themeAccent, themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark } = useSettings();
   const t = useT();
 
   const [userId, setUserId] = useState('');
@@ -345,7 +347,7 @@ export default function MemoryPalaceScreen() {
   if (loading) {
     return (
       <View style={[styles.centered, { backgroundColor: themeBackground }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={themeAccent} />
       </View>
     );
   }
@@ -437,7 +439,7 @@ export default function MemoryPalaceScreen() {
                         maxLength={40}
                       />
                       <TouchableOpacity onPress={saveTitle}>
-                        <MaterialIcons name="check" size={20} color={colors.primary} />
+                        <MaterialIcons name="check" size={20} color={themeAccent} />
                       </TouchableOpacity>
                     </View>
                   ) : (
@@ -621,7 +623,7 @@ export default function MemoryPalaceScreen() {
 // ═══════════════════════════════════════════
 // Styles
 // ═══════════════════════════════════════════
-const styles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   root: { flex: 1 },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
@@ -640,7 +642,6 @@ const styles = StyleSheet.create({
   },
   historyBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10 },
   historyBtnText: { fontSize: 14, fontWeight: '600' },
-  newBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10, backgroundColor: colors.primary },
   newBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
 
   tabRow: {
@@ -650,7 +651,6 @@ const styles = StyleSheet.create({
     flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center',
     borderWidth: 1, borderColor: 'rgba(154,89,76,0.08)',
   },
-  tabActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   tabText: { fontSize: 14, fontWeight: '600' },
   tabTextActive: { color: '#fff' },
 
@@ -662,10 +662,6 @@ const styles = StyleSheet.create({
   },
   detailTitle: { fontSize: 18, fontWeight: '700', flex: 1, marginRight: 8 },
 
-  saveIconBtn: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary,
-    alignItems: 'center', justifyContent: 'center',
-  },
 
   diaryInput: {
     flex: 1, fontSize: 16, lineHeight: 26,
@@ -701,11 +697,6 @@ const styles = StyleSheet.create({
     width: '80%', borderWidth: 1, borderColor: colors.slate200, borderRadius: 12,
     padding: 12, fontSize: 15,
     marginBottom: 20, textAlign: 'center',
-  },
-  uploadBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingVertical: 16, paddingHorizontal: 32,
-    backgroundColor: colors.primary, borderRadius: 14,
   },
   uploadBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
   uploadHint: { fontSize: 12, marginTop: 12, textAlign: 'center' },
@@ -759,7 +750,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16, paddingVertical: 14,
     borderBottomWidth: 1, borderBottomColor: 'rgba(226,232,240,0.4)',
   },
-  sidebarItemActive: { backgroundColor: 'rgba(236,55,19,0.05)' },
   sidebarItemContent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   sidebarItemTitle: { fontSize: 14, fontWeight: '600' },
   sidebarItemDate: { fontSize: 11, marginTop: 2 },
@@ -767,8 +757,26 @@ const styles = StyleSheet.create({
   sidebarEditRow: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
   },
-  sidebarEditInput: {
-    flex: 1, borderWidth: 1, borderColor: colors.primary, borderRadius: 8,
-    paddingHorizontal: 10, paddingVertical: 6, fontSize: 14,
-  },
 });
+
+function useStyles() {
+  const { themePrimary } = useSettings();
+  return React.useMemo(() => ({ ...staticStyles, ...StyleSheet.create({
+    newBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10, backgroundColor: themePrimary },
+    tabActive: { backgroundColor: themePrimary, borderColor: themePrimary },
+    saveIconBtn: {
+      width: 36, height: 36, borderRadius: 18, backgroundColor: themePrimary,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    uploadBtn: {
+      flexDirection: 'row', alignItems: 'center', gap: 8,
+      paddingVertical: 16, paddingHorizontal: 32,
+      backgroundColor: themePrimary, borderRadius: 14,
+    },
+    sidebarItemActive: { backgroundColor: themePrimary + '0d' },
+    sidebarEditInput: {
+      flex: 1, borderWidth: 1, borderColor: themePrimary, borderRadius: 8,
+      paddingHorizontal: 10, paddingVertical: 6, fontSize: 14,
+    },
+  }) }), [themePrimary]);
+}

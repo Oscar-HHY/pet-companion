@@ -1,3 +1,4 @@
+import { useSettings } from '../context/SettingsContext';
 import React from 'react';
 import { View, Image, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -26,6 +27,8 @@ interface PetAvatarProps {
 }
 
 export default function PetAvatar({ imageUrl, status = 'idle', size = 160, onStatusPress, isVisitor = false }: PetAvatarProps) {
+  const { hasPetColor, themeAccent } = useSettings();
+  const styles = useStyles();
   const t = useT();
   const config = STATUS_CONFIG[status];
   const borderRadius = size / 2;
@@ -46,7 +49,7 @@ export default function PetAvatar({ imageUrl, status = 'idle', size = 160, onSta
         />
       ) : (
         <View style={[styles.placeholder, { width: size, height: size, borderRadius }]}>
-          <MaterialIcons name="pets" size={size * 0.35} color="rgba(236,55,19,0.3)" />
+          <MaterialIcons name="pets" size={size * 0.35} color={hasPetColor ? themeAccent : themeAccent + '4d'} />
           <Text style={styles.placeholderText}>{isVisitor ? '暂无照片' : '上传宠物照片'}</Text>
         </View>
       )}
@@ -59,15 +62,9 @@ export default function PetAvatar({ imageUrl, status = 'idle', size = 160, onSta
   );
 }
 
-const styles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   container: { alignItems: 'center', justifyContent: 'center', position: 'relative' },
   image: { borderWidth: 4, borderColor: colors.white },
-  placeholder: {
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 3, borderColor: 'rgba(236,55,19,0.15)', borderStyle: 'dashed',
-  },
-  placeholderText: { fontSize: 12, color: 'rgba(236,55,19,0.5)', marginTop: 6 },
   statusBadge: {
     position: 'absolute', bottom: 4, right: 4,
     flexDirection: 'row', alignItems: 'center', gap: 3,
@@ -76,3 +73,15 @@ const styles = StyleSheet.create({
   },
   statusText: { fontSize: 10, fontWeight: '600', color: '#fff' },
 });
+
+function useStyles() {
+  const { hasPetColor, themePrimaryLight, themePrimary, themeAccent } = useSettings();
+  return React.useMemo(() => ({ ...staticStyles, ...StyleSheet.create({
+    placeholder: {
+      backgroundColor: themePrimaryLight,
+      alignItems: 'center', justifyContent: 'center',
+      borderWidth: 3, borderColor: themePrimary + '26', borderStyle: 'dashed',
+    },
+    placeholderText: { fontSize: 12, color: hasPetColor ? themeAccent : themeAccent + '80', marginTop: 6 },
+  }) }), [hasPetColor, themePrimaryLight, themePrimary, themeAccent]);
+}

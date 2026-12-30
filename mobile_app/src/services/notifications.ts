@@ -93,14 +93,19 @@ export async function releasePicture(path?: string) {
   if (path) await FileSystem.deleteAsync(path, { idempotent: true }).catch(() => {});
 }
 
+export async function reminderAvatar(key: string) {
+  if (Platform.OS !== 'ios') return;
+  const { walk, bath, play } = await loadAvatarMap(key);
+  return walk || bath || play || undefined;
+}
+
 export async function reminderPicture(profile: PetProfile | null) {
   if (Platform.OS !== 'ios' || !FileSystem.cacheDirectory) return;
   const path = picturePath();
   try {
     const key = profile?.id ?? (await supabase.auth.getSession()).data.session?.user.id;
     if (!key) return;
-    const { walk, bath, play } = await loadAvatarMap(key);
-    const source = walk || bath || play || profile?.pixel_avatar_url || profile?.photo_url;
+    const source = await reminderAvatar(key) || profile?.pixel_avatar_url || profile?.photo_url;
     if (!source) return;
     if (source.startsWith('file:')) await FileSystem.copyAsync({ from: source, to: path });
     else if ((await FileSystem.downloadAsync(source, path)).status !== 200) throw new Error('Unavailable picture');
@@ -110,15 +115,16 @@ export async function reminderPicture(profile: PetProfile | null) {
   }
 }
 
-export async function scheduleWithPicture(nextDueDate: string, title: string, body: string, kind: 'vaccination' | 'deworming', source?: string, identifier?: string, pictureVersion?: string) {
+export async function scheduleWithPicture(nextDueDate: string, title: string, body: string, kind: 'vaccination' | 'deworming' | 'plan', source?: string, identifier?: string, pictureVersion?: string, time = '09:00', daily = false, dailyPlan = false) {
   const schedule = (picture?: string) => Notifications.scheduleNotificationAsync({
     identifier,
     content: {
       title, body, sound: Platform.OS === 'ios' ? 'default' : undefined,
-      data: { kind, nextDueDate, ...(pictureVersion && { pictureVersion }) },
+      data: { kind, nextDueDate, ...(kind === 'plan' && { time, dailyPlan }), ...(pictureVersion && { pictureVersion }) },
       attachments: picture ? [attachment(picture)] : undefined,
     },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: reminderTime(nextDueDate) },
+    trigger: daily ? { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: Number(time.slice(0,2)), minute: Number(time.slice(3)) }
+      : { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(nextDueDate + 'T' + time + ':00') },
   });
   if (source) {
     const copy = picturePath();

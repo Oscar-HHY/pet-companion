@@ -21,10 +21,11 @@ async function openExternal(url: string, label: string) {
 }
 
 export default function AboutScreen({ navigation }: any) {
-  const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark, fontSizeMultiplier, language } = useSettings();
+  const styles = useStyles();
+  const { themePrimary, themeAccent, themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark, fontSizeMultiplier, language } = useSettings();
   const t = language === 'en';
 
-  const cardBorder = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(236,55,19,0.08)';
+  const cardBorder = isDark ? 'rgba(255,255,255,0.08)' : themePrimary + '14';
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: themeBackground }]}>
@@ -44,7 +45,7 @@ export default function AboutScreen({ navigation }: any) {
       {/* Content */}
       <View style={styles.centerContent}>
         <View style={styles.iconCircle}>
-          <MaterialIcons name="pets" size={56} color={colors.primary} />
+          <MaterialIcons name="pets" size={56} color={themeAccent} />
         </View>
 
         <Text style={[styles.appName, { fontSize: 26 * fontSizeMultiplier, color: themeTextColor }]}>
@@ -63,7 +64,7 @@ export default function AboutScreen({ navigation }: any) {
 
         <View style={styles.infoSection}>
           <View style={styles.infoRow}>
-            <MaterialIcons name="favorite" size={18} color={colors.primary} />
+            <MaterialIcons name="favorite" size={18} color={themeAccent} />
             <Text style={[styles.infoText, { fontSize: 13 * fontSizeMultiplier, color: themeSecondaryText }]}>
               {t ? 'Made with love for every furry friend' : '为每一个毛孩子倾心打造'}
             </Text>
@@ -116,39 +117,18 @@ export default function AboutScreen({ navigation }: any) {
   );
 }
 
-const styles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   container: { flex: 1 },
   header: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingHorizontal: 20, paddingVertical: 16,
   },
-  backButton: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: colors.white,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: 'rgba(236,55,19,0.08)',
-  },
   headerTitle: { fontWeight: '800', color: colors.slate900 },
   centerContent: {
     flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingBottom: 80,
   },
-  iconCircle: {
-    width: 100, height: 100, borderRadius: 50,
-    backgroundColor: 'rgba(236,55,19,0.08)',
-    alignItems: 'center', justifyContent: 'center', marginBottom: 20,
-  },
   appName: {
     fontWeight: '800', color: colors.slate900, marginBottom: 12,
-  },
-  versionBadge: {
-    paddingHorizontal: 16, paddingVertical: 6, borderRadius: 20,
-    backgroundColor: colors.primaryLight, marginBottom: 32,
-  },
-  versionText: { fontWeight: '700', color: colors.primary },
-  sloganCard: {
-    backgroundColor: colors.white, borderRadius: 16, paddingVertical: 24, paddingHorizontal: 28,
-    borderWidth: 1, borderColor: 'rgba(236,55,19,0.08)',
-    marginBottom: 32, alignItems: 'center',
-    shadowColor: colors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 12, elevation: 3,
   },
   slogan: {
     fontWeight: '700', color: colors.warmWood, textAlign: 'center', lineHeight: 32,
@@ -157,11 +137,38 @@ const styles = StyleSheet.create({
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   infoText: { color: colors.slate500 },
   legalSection: { marginTop: 28, width: '100%', gap: 4 },
-  legalRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingVertical: 12, paddingHorizontal: 16,
-    backgroundColor: colors.white, borderRadius: 12,
-    borderWidth: 1, borderColor: 'rgba(236,55,19,0.08)',
-  },
   legalText: { flex: 1, color: colors.slate900, fontWeight: '600' },
 });
+
+function useStyles() {
+  const { themePrimary, themePrimaryLight, themeAccent } = useSettings();
+  return React.useMemo(() => ({ ...staticStyles, ...StyleSheet.create({
+    backButton: {
+      width: 36, height: 36, borderRadius: 18, backgroundColor: colors.white,
+      alignItems: 'center', justifyContent: 'center',
+      borderWidth: 1, borderColor: themePrimary + '14',
+    },
+    iconCircle: {
+      width: 100, height: 100, borderRadius: 50,
+      backgroundColor: themePrimary + '14',
+      alignItems: 'center', justifyContent: 'center', marginBottom: 20,
+    },
+    versionBadge: {
+      paddingHorizontal: 16, paddingVertical: 6, borderRadius: 20,
+      backgroundColor: themePrimaryLight, marginBottom: 32,
+    },
+    versionText: { fontWeight: '700', color: themeAccent },
+    sloganCard: {
+      backgroundColor: colors.white, borderRadius: 16, paddingVertical: 24, paddingHorizontal: 28,
+      borderWidth: 1, borderColor: themePrimary + '14',
+      marginBottom: 32, alignItems: 'center',
+      shadowColor: themePrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 12, elevation: 3,
+    },
+    legalRow: {
+      flexDirection: 'row', alignItems: 'center', gap: 10,
+      paddingVertical: 12, paddingHorizontal: 16,
+      backgroundColor: colors.white, borderRadius: 12,
+      borderWidth: 1, borderColor: themePrimary + '14',
+    },
+  }) }), [themePrimary, themePrimaryLight, themeAccent]);
+}

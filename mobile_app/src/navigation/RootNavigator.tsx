@@ -1,3 +1,4 @@
+import { useSettings } from '../context/SettingsContext';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
@@ -51,6 +52,7 @@ function MainWithDrawer() {
 }
 
 export default function RootNavigator() {
+  const { themeAccent } = useSettings();
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -81,7 +83,7 @@ export default function RootNavigator() {
   if (loading) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.backgroundLight }}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={themeAccent} />
       </View>
     );
   }
@@ -96,7 +98,7 @@ export default function RootNavigator() {
             <Stack.Screen
               name="AppStore"
               component={AppStoreScreen}
-              options={{ headerShown: true, title: 'App Store', headerTintColor: colors.primary }}
+              options={{ headerShown: true, title: 'App Store', headerTintColor: themeAccent }}
             />
             <Stack.Screen name="WidgetAssetGenerator" component={WidgetAssetGeneratorScreen} />
             <Stack.Screen name="Settings" component={SettingsScreen} />

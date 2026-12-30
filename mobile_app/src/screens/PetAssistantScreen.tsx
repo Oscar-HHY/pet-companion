@@ -23,9 +23,10 @@ const consentKey = (userId: string) => `ai_assistant_consent_${userId}`;
 const SUGGESTIONS = ['ai_suggest_vaccine', 'ai_suggest_weight', 'ai_suggest_medical', 'ai_suggest_memory'];
 
 export default function PetAssistantScreen({ navigation }: any) {
-  const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark, language } = useSettings();
+  const styles = useStyles();
+  const { themePrimary, themeAccent, themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark, language } = useSettings();
   const t = useT();
-  const cardBorder = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(236,55,19,0.08)';
+  const cardBorder = isDark ? 'rgba(255,255,255,0.08)' : themePrimary + '14';
 
   const [userId, setUserId] = useState<string | null>(null);
   const [consent, setConsent] = useState<boolean | null>(null);
@@ -230,7 +231,7 @@ export default function PetAssistantScreen({ navigation }: any) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: themeBackground }]}>
         {header}
-        <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
+        <ActivityIndicator style={{ marginTop: 40 }} color={themeAccent} />
       </SafeAreaView>
     );
   }
@@ -240,7 +241,7 @@ export default function PetAssistantScreen({ navigation }: any) {
       <SafeAreaView style={[styles.container, { backgroundColor: themeBackground }]}>
         {header}
         <View style={[styles.consentCard, { backgroundColor: themeCardBg, borderColor: cardBorder }]}>
-          <MaterialIcons name="privacy-tip" size={36} color={colors.primary} />
+          <MaterialIcons name="privacy-tip" size={36} color={themeAccent} />
           <Text style={[styles.consentTitle, { color: themeTextColor }]}>{t('ai_consent_title')}</Text>
           <Text style={[styles.consentBody, { color: themeSecondaryText }]}>{t('ai_consent_body')}</Text>
           <TouchableOpacity style={styles.consentAgree} onPress={acceptConsent}>
@@ -259,7 +260,7 @@ export default function PetAssistantScreen({ navigation }: any) {
     return (
       <View style={[styles.bubbleRow, mine ? styles.bubbleRowMine : null]}>
         {!mine && (
-          <View style={styles.avatar}><MaterialIcons name="pets" size={16} color={colors.primary} /></View>
+          <View style={styles.avatar}><MaterialIcons name="pets" size={16} color={themeAccent} /></View>
         )}
         <View style={[styles.bubble, mine ? styles.bubbleMine : [styles.bubbleBot, { backgroundColor: themeCardBg, borderColor: cardBorder }]]}>
           <Text selectable style={[styles.bubbleText, { color: mine ? '#fff' : themeTextColor }]}>{item.content}</Text>
@@ -277,7 +278,7 @@ export default function PetAssistantScreen({ navigation }: any) {
       </View>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {loadingHistory ? (
-          <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
+          <ActivityIndicator style={{ marginTop: 40 }} color={themeAccent} />
         ) : (
           <FlatList
             ref={listRef}
@@ -289,7 +290,7 @@ export default function PetAssistantScreen({ navigation }: any) {
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
             ListEmptyComponent={
               <View style={styles.empty}>
-                <View style={styles.emptyIcon}><MaterialIcons name="pets" size={32} color={colors.primary} /></View>
+                <View style={styles.emptyIcon}><MaterialIcons name="pets" size={32} color={themeAccent} /></View>
                 <Text style={[styles.emptyTitle, { color: themeTextColor }]}>{t('ai_empty_title')}</Text>
                 <Text style={[styles.emptyBody, { color: themeSecondaryText }]}>{t('ai_empty_body')}</Text>
                 <View style={styles.chips}>
@@ -303,9 +304,9 @@ export default function PetAssistantScreen({ navigation }: any) {
             }
             ListFooterComponent={sending ? (
               <View style={styles.bubbleRow}>
-                <View style={styles.avatar}><MaterialIcons name="pets" size={16} color={colors.primary} /></View>
+                <View style={styles.avatar}><MaterialIcons name="pets" size={16} color={themeAccent} /></View>
                 <View style={[styles.bubble, styles.bubbleBot, styles.typing, { backgroundColor: themeCardBg, borderColor: cardBorder }]}>
-                  <ActivityIndicator size="small" color={colors.primary} />
+                  <ActivityIndicator size="small" color={themeAccent} />
                   <Text style={[styles.typingText, { color: themeSecondaryText }]}>{t('ai_thinking')}</Text>
                 </View>
               </View>
@@ -347,7 +348,7 @@ export default function PetAssistantScreen({ navigation }: any) {
                 <MaterialIcons name="add-comment" size={22} color="#fff" />
                 <Text style={styles.newChatText}>{t('ai_new_chat')}</Text>
               </TouchableOpacity>
-              {loadingConversations && <ActivityIndicator style={styles.panelLoading} color={colors.primary} />}
+              {loadingConversations && <ActivityIndicator style={styles.panelLoading} color={themeAccent} />}
               <FlatList
                 data={conversations}
                 keyExtractor={(c) => c.id}
@@ -357,7 +358,7 @@ export default function PetAssistantScreen({ navigation }: any) {
                 renderItem={({ item }) => (
                   <View style={[styles.conversationRow, {
                     backgroundColor: themeCardBg,
-                    borderColor: item.id === currentConversation?.id ? colors.primary : cardBorder,
+                    borderColor: item.id === currentConversation?.id ? themeAccent : cardBorder,
                   }]}>
                     <TouchableOpacity style={styles.conversationSelect} onPress={() => selectConversation(item)} disabled={sending || !!deletingId}>
                       <Text numberOfLines={1} style={[styles.conversationTitle, { color: themeTextColor }]}>{item.title}</Text>
@@ -379,7 +380,7 @@ export default function PetAssistantScreen({ navigation }: any) {
   );
 }
 
-const styles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
   iconButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
@@ -388,7 +389,6 @@ const styles = StyleSheet.create({
   panel: { position: 'absolute', top: 0, bottom: 0, left: 0, zIndex: 20, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 10, elevation: 10 },
   panelContent: { flex: 1, paddingHorizontal: 16 },
   panelTitle: { fontSize: 20, fontWeight: '800', marginTop: 16, marginBottom: 20 },
-  newChatButton: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.primary, padding: 14, borderRadius: 14, marginBottom: 16 },
   newChatText: { fontSize: 16, fontWeight: '700', color: '#fff' },
   panelLoading: { marginBottom: 12 },
   conversationList: { paddingBottom: 16 },
@@ -403,29 +403,36 @@ const styles = StyleSheet.create({
   listContent: { paddingHorizontal: 16, paddingVertical: 12, flexGrow: 1 },
   bubbleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginBottom: 12 },
   bubbleRowMine: { justifyContent: 'flex-end' },
-  avatar: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
   bubble: { maxWidth: '78%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16 },
-  bubbleMine: { backgroundColor: colors.primary, borderBottomRightRadius: 4 },
   bubbleBot: { borderWidth: 1, borderBottomLeftRadius: 4 },
   bubbleText: { fontSize: 15, lineHeight: 22 },
   typing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   typingText: { fontSize: 13 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 32 },
-  emptyIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   emptyTitle: { fontSize: 18, fontWeight: '800' },
   emptyBody: { fontSize: 13, marginTop: 6, textAlign: 'center', paddingHorizontal: 24, lineHeight: 19 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 20 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, backgroundColor: colors.primaryLight },
-  chipText: { fontSize: 13, fontWeight: '600', color: colors.primary },
   remaining: { fontSize: 11, textAlign: 'center', paddingBottom: 4 },
   inputBar: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8, borderTopWidth: 1 },
   input: { flex: 1, minHeight: 40, maxHeight: 120, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, borderRadius: 20, backgroundColor: 'rgba(128,128,128,0.08)', fontSize: 15 },
-  sendBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   consentCard: { margin: 20, padding: 24, borderRadius: 20, borderWidth: 1, alignItems: 'center' },
   consentTitle: { fontSize: 18, fontWeight: '800', marginTop: 12 },
   consentBody: { fontSize: 14, lineHeight: 22, marginTop: 12 },
-  consentAgree: { alignSelf: 'stretch', height: 48, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
   consentAgreeText: { fontSize: 15, fontWeight: '700', color: '#fff' },
   consentDecline: { alignSelf: 'stretch', height: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   consentDeclineText: { fontSize: 14, fontWeight: '600' },
 });
+
+function useStyles() {
+  const { themePrimary, themePrimaryLight, themeAccent } = useSettings();
+  return React.useMemo(() => ({ ...staticStyles, ...StyleSheet.create({
+    newChatButton: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: themePrimary, padding: 14, borderRadius: 14, marginBottom: 16 },
+    avatar: { width: 28, height: 28, borderRadius: 14, backgroundColor: themePrimaryLight, alignItems: 'center', justifyContent: 'center' },
+    bubbleMine: { backgroundColor: themePrimary, borderBottomRightRadius: 4 },
+    emptyIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: themePrimaryLight, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+    chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, backgroundColor: themePrimaryLight },
+    chipText: { fontSize: 13, fontWeight: '600', color: themeAccent },
+    sendBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: themePrimary, alignItems: 'center', justifyContent: 'center' },
+    consentAgree: { alignSelf: 'stretch', height: 48, borderRadius: 12, backgroundColor: themePrimary, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
+  }) }), [themePrimary, themePrimaryLight, themeAccent]);
+}

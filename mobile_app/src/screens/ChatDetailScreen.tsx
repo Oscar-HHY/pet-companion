@@ -19,10 +19,11 @@ import ReportModal from '../components/ReportModal';
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export default function ChatDetailScreen() {
+  const styles = useStyles();
   const route = useRoute();
   const navigation = useNavigation<Nav>();
   const { refreshBadge } = useContext(BadgeContext);
-  const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark } = useSettings();
+  const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark, themeAccent } = useSettings();
   const t = useT();
   const { friendId, friendName } = route.params as { friendId: string; friendName: string };
 
@@ -173,7 +174,7 @@ export default function ChatDetailScreen() {
     );
   };
 
-  if (loading) return <View style={[styles.centered, { backgroundColor: themeBackground }]}><ActivityIndicator size="large" color={colors.primary} /></View>;
+  if (loading) return <View style={[styles.centered, { backgroundColor: themeBackground }]}><ActivityIndicator size="large" color={themeAccent} /></View>;
 
   const visibleMessages = blocked
     ? messages.filter((m) => m.sender_id === currentUserId)
@@ -232,7 +233,7 @@ export default function ChatDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   container: { flex: 1 },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   messageList: { flexGrow: 1, paddingHorizontal: 12, paddingVertical: 12 },
@@ -243,7 +244,6 @@ const styles = StyleSheet.create({
   msgAvatar: { width: 36, height: 36, borderRadius: 18 },
   msgAvatarPlaceholder: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.cardBeige, alignItems: 'center', justifyContent: 'center' },
   bubble: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
-  bubbleMe: { backgroundColor: colors.primary, borderBottomRightRadius: 4 },
   bubbleOther: { borderBottomLeftRadius: 4, borderWidth: 1, borderColor: 'rgba(226,232,240,0.6)' },
   bubbleText: { fontSize: 15, lineHeight: 21 },
   bubbleTextMe: { color: '#fff' },
@@ -254,7 +254,6 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: 14 },
   inputBar: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1 },
   textInput: { flex: 1, maxHeight: 100, backgroundColor: 'rgba(128,128,128,0.08)', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 10, fontSize: 15 },
-  sendBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   sendBtnDisabled: { backgroundColor: colors.slate300 },
   blockedBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
@@ -264,3 +263,11 @@ const styles = StyleSheet.create({
   },
   blockedBannerText: { fontSize: 12, color: colors.slate500, flex: 1, lineHeight: 16 },
 });
+
+function useStyles() {
+  const { themePrimary } = useSettings();
+  return React.useMemo(() => ({ ...staticStyles, ...StyleSheet.create({
+    bubbleMe: { backgroundColor: themePrimary, borderBottomRightRadius: 4 },
+    sendBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: themePrimary, alignItems: 'center', justifyContent: 'center' },
+  }) }), [themePrimary]);
+}

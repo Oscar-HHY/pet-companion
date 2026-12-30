@@ -15,7 +15,7 @@ const STATS = [
 ];
 
 const FEATURES = [
-  { icon: 'auto-awesome' as const, bg: colors.primaryLight, color: colors.primary, title: 'AI-Powered Pet Creation', desc: 'Upload any pet photo and transform it into a living 2D animated companion' },
+  { icon: 'auto-awesome' as const, title: 'AI-Powered Pet Creation', desc: 'Upload any pet photo and transform it into a living 2D animated companion' },
   { icon: 'desktop-windows' as const, bg: colors.blue100, color: colors.blue600, title: 'Desktop & Dynamic Island', desc: "Your pet roams freely on your desktop or iPhone's Dynamic Island" },
   { icon: 'castle' as const, bg: colors.purple100, color: colors.purple600, title: 'Memory Palace', desc: 'Build a beautiful collection of memories and milestones with your pet' },
   { icon: 'groups' as const, bg: colors.green100, color: colors.green600, title: 'Pet Community', desc: 'Connect with other pet lovers, share stories and join fun events' },
@@ -46,7 +46,8 @@ const REVIEWS = [
 const RATING_BARS = [72, 20, 5, 2, 1];
 
 export default function AppStoreScreen() {
-  const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark } = useSettings();
+  const styles = useStyles();
+  const { themeAccent, themePrimaryLight, themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark } = useSettings();
   const t = useT();
 
   return (
@@ -64,7 +65,7 @@ export default function AppStoreScreen() {
               <Text style={styles.getButtonText}>GET</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.shareCircle}>
-              <MaterialIcons name="share" size={18} color={colors.primary} />
+              <MaterialIcons name="share" size={18} color={themeAccent} />
             </TouchableOpacity>
           </View>
         </View>
@@ -78,7 +79,7 @@ export default function AppStoreScreen() {
             <View style={styles.statItem}>
               <View style={styles.statTopRow}>
                 <Text style={[styles.statValue, { color: themeTextColor }]}>{stat.top}</Text>
-                {stat.topIcon && <MaterialIcons name={stat.topIcon} size={14} color={colors.primary} />}
+                {stat.topIcon && <MaterialIcons name={stat.topIcon} size={14} color={themeAccent} />}
               </View>
               <Text style={[styles.statLabel, { color: themeSecondaryText }]}>{stat.bottom}</Text>
             </View>
@@ -114,8 +115,8 @@ export default function AppStoreScreen() {
         <Text style={[styles.sectionTitle, { color: themeTextColor }]}>Features</Text>
         {FEATURES.map((feat, i) => (
           <View key={i} style={styles.featureRow}>
-            <View style={[styles.featureIcon, { backgroundColor: feat.bg }]}>
-              <MaterialIcons name={feat.icon} size={22} color={feat.color} />
+            <View style={[styles.featureIcon, { backgroundColor: feat.bg ?? themePrimaryLight }]}>
+              <MaterialIcons name={feat.icon} size={22} color={feat.color ?? themeAccent} />
             </View>
             <View style={styles.featureText}>
               <Text style={[styles.featureTitle, { color: themeTextColor }]}>{feat.title}</Text>
@@ -155,7 +156,7 @@ export default function AppStoreScreen() {
                 <Text style={[styles.reviewName, { color: themeTextColor }]}>{rev.name}</Text>
                 <View style={styles.starsRow}>
                   {Array.from({ length: 5 }).map((_, j) => (
-                    <MaterialIcons key={j} name="star" size={14} color={j < rev.stars ? colors.primary : colors.slate300} />
+                    <MaterialIcons key={j} name="star" size={14} color={j < rev.stars ? themeAccent : colors.slate300} />
                   ))}
                 </View>
               </View>
@@ -172,7 +173,7 @@ export default function AppStoreScreen() {
         {INFO_ROWS.map((row, i) => (
           <View key={i} style={styles.infoRow}>
             <Text style={[styles.infoLabel, { color: themeSecondaryText }]}>{row.label}</Text>
-            <Text style={[styles.infoValue, { color: themeTextColor }, row.highlight && { color: colors.primary }]}>{row.value}</Text>
+            <Text style={[styles.infoValue, { color: themeTextColor }, row.highlight && { color: themeAccent }]}>{row.value}</Text>
           </View>
         ))}
       </View>
@@ -180,29 +181,14 @@ export default function AppStoreScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   contentContainer: {},
   appHeader: { flexDirection: 'row', padding: 20, gap: 14 },
-  appIcon: {
-    width: 90, height: 90, borderRadius: 20,
-    alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.primary,
-    shadowColor: colors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 10, elevation: 6,
-  },
   appInfo: { flex: 1, justifyContent: 'center' },
   appName: { fontSize: 19, fontWeight: '800' },
   appDev: { fontSize: 13, marginTop: 2 },
   appActions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
-  getButton: {
-    paddingHorizontal: 22, paddingVertical: 6, borderRadius: 20,
-    backgroundColor: colors.primary,
-    shadowColor: colors.primary, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 6, elevation: 3,
-  },
   getButtonText: { color: '#fff', fontSize: 13, fontWeight: '700' },
-  shareCircle: {
-    width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primaryLight,
-    alignItems: 'center', justifyContent: 'center',
-  },
   statsBar: {
     flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center',
     borderTopWidth: 1, borderBottomWidth: 1, borderColor: 'rgba(226,232,240,0.6)',
@@ -215,14 +201,11 @@ const styles = StyleSheet.create({
   statLabel: { fontSize: 9, marginTop: 2 },
   sectionPadded: { paddingHorizontal: 20, paddingVertical: 14 },
   descText: { fontSize: 13, lineHeight: 20 },
-  moreLink: { fontSize: 13, fontWeight: '700', color: colors.primary, marginTop: 4 },
   sectionBorder: { paddingHorizontal: 20, paddingVertical: 16, borderTopWidth: 1, borderTopColor: 'rgba(226,232,240,0.6)' },
   sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   sectionTitle: { fontSize: 17, fontWeight: '700' },
-  linkText: { fontSize: 13, fontWeight: '700', color: colors.primary },
   versionText: { fontSize: 11, marginBottom: 8 },
   bulletRow: { flexDirection: 'row', gap: 6, marginBottom: 4 },
-  bullet: { color: colors.primary, marginTop: 1 },
   bulletText: { fontSize: 13, flex: 1 },
   featureRow: { flexDirection: 'row', gap: 12, marginBottom: 14, alignItems: 'flex-start' },
   featureIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
@@ -237,11 +220,6 @@ const styles = StyleSheet.create({
   ratingBarRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   ratingBarLabel: { fontSize: 11, color: colors.slate400, width: 10, textAlign: 'right' },
   ratingBarTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.slate200, overflow: 'hidden' },
-  ratingBarFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 3 },
-  reviewCard: {
-    borderRadius: 14, padding: 14, marginBottom: 10,
-    borderWidth: 1, borderColor: 'rgba(236,55,19,0.05)',
-  },
   reviewHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
   reviewName: { fontSize: 13, fontWeight: '700' },
   starsRow: { flexDirection: 'row', gap: 1, marginTop: 3 },
@@ -251,3 +229,32 @@ const styles = StyleSheet.create({
   infoLabel: { fontSize: 13 },
   infoValue: { fontSize: 13, fontWeight: '500' },
 });
+
+function useStyles() {
+  const { themePrimary, themePrimaryLight, themeAccent } = useSettings();
+  return React.useMemo(() => ({ ...staticStyles, ...StyleSheet.create({
+    appIcon: {
+      width: 90, height: 90, borderRadius: 20,
+      alignItems: 'center', justifyContent: 'center',
+      backgroundColor: themePrimary,
+      shadowColor: themePrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 10, elevation: 6,
+    },
+    getButton: {
+      paddingHorizontal: 22, paddingVertical: 6, borderRadius: 20,
+      backgroundColor: themePrimary,
+      shadowColor: themePrimary, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 6, elevation: 3,
+    },
+    shareCircle: {
+      width: 32, height: 32, borderRadius: 16, backgroundColor: themePrimaryLight,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    moreLink: { fontSize: 13, fontWeight: '700', color: themeAccent, marginTop: 4 },
+    linkText: { fontSize: 13, fontWeight: '700', color: themeAccent },
+    bullet: { color: themeAccent, marginTop: 1 },
+    ratingBarFill: { height: '100%', backgroundColor: themePrimary, borderRadius: 3 },
+    reviewCard: {
+      borderRadius: 14, padding: 14, marginBottom: 10,
+      borderWidth: 1, borderColor: themePrimary + '0d',
+    },
+  }) }), [themePrimary, themePrimaryLight, themeAccent]);
+}

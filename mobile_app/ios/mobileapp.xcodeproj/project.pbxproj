@@ -101,6 +101,7 @@
 				74C26F9B2F7E09F200827330 /* Exceptions for "CompanionLiveActivityExtension" folder in "CompanionLiveActivityExtensionExtension" target */,
 			);
 			explicitFileTypes = {
+				CareCalendarWidget.swift = sourcecode.swift;
 			};
 			explicitFolders = (
 			);

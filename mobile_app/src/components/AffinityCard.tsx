@@ -1,3 +1,4 @@
+import { useSettings } from '../context/SettingsContext';
 import React, { useCallback, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -27,6 +28,7 @@ function Pixels({ decor }: { decor: typeof DECORS[number] }) {
 }
 
 export function AffinityCard({ userId, petId, background, foreground, secondary }: Props) {
+  const styles = useStyles();
   const t = useT();
   const generation = useRef(0);
   const saving = useRef(false);
@@ -87,10 +89,16 @@ export function AffinityCard({ userId, petId, background, foreground, secondary 
   </View>;
 }
 
-const styles = StyleSheet.create({
-  card: { marginHorizontal: 20, marginBottom: 20, padding: 16, borderRadius: 14, borderWidth: 1,
-    borderColor: 'rgba(236,55,19,0.08)', gap: 6 },
+const staticStyles = StyleSheet.create({
   track: { height: 5, backgroundColor: 'rgba(205,82,125,0.22)', borderRadius: 3, overflow: 'hidden' },
   choices: { flexDirection: 'row', gap: 3 },
   choice: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 8 },
 });
+
+function useStyles() {
+  const { themePrimary } = useSettings();
+  return React.useMemo(() => ({ ...staticStyles, ...StyleSheet.create({
+    card: { marginHorizontal: 20, marginBottom: 20, padding: 16, borderRadius: 14, borderWidth: 1,
+      borderColor: themePrimary + '14', gap: 6 },
+  }) }), [themePrimary]);
+}

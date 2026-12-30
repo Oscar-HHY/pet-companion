@@ -3,6 +3,11 @@ import ImageIO
 import UIKit
 
 struct PetSnapshot: Codable, Equatable {
+    struct CareItem: Codable, Equatable {
+        let pet, kind, day, state: String
+        var daily: Bool?
+    }
+    var calendar: [CareItem]?
     struct Reminder: Codable, Equatable {
         let kind: String
         let date: String
@@ -14,6 +19,7 @@ struct PetSnapshot: Codable, Equatable {
     struct Pet: Codable, Equatable {
         let id: String
         let name: String
+        var color: String?
         var level: Int?
         var decor: Decor?
         var poses: [String: String]
@@ -455,7 +461,14 @@ enum SharedPetStore {
             }
         }
         let manifest = directory.appendingPathComponent("pet.json")
-        if snapshot != read() || !fm.fileExists(atPath: manifest.path) {
+        let previous = read()
+        func petIDs(_ value: PetSnapshot) -> Set<String> {
+            Set(value.pets.map(\.id).filter { !$0.hasPrefix("duo_") })
+        }
+        if snapshot.calendar == nil && petIDs(previous) == petIDs(snapshot) {
+            snapshot.calendar = previous.calendar
+        }
+        if snapshot != previous || !fm.fileExists(atPath: manifest.path) {
             try JSONEncoder().encode(snapshot).write(to: manifest, options: .atomic)
             changed = true
         }

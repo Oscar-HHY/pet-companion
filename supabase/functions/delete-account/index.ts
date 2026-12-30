@@ -32,6 +32,7 @@ const ORPHAN_TABLES = [
   'medical_records',
   'vaccinations',
   'dewormings',
+  'care_plans',
   'user_private_profiles',
   'weight_records',
   'ai_chat_messages',

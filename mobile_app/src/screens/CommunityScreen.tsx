@@ -68,6 +68,8 @@ function PostCard({
   themeTextColor: string;
   themeSecondaryText: string;
 }) {
+  const { themeAccent } = useSettings();
+  const styles = useStyles();
   const hugged = post.hugs_users?.includes(currentUserId);
   const tissued = post.tissues_users?.includes(currentUserId);
   const isOwner = post.user_id === currentUserId;
@@ -112,7 +114,7 @@ function PostCard({
               <MaterialIcons
                 name={hugged ? 'favorite' : 'favorite-border'}
                 size={18}
-                color={colors.primary}
+                color={themeAccent}
               />
               <Text style={[styles.actionTextPrimary, hugged && styles.actionTextActive]}>
                 {t('community_hug')} ({post.hugs_users?.length ?? 0})
@@ -122,7 +124,7 @@ function PostCard({
               <MaterialIcons
                 name="water-drop"
                 size={18}
-                color={tissued ? colors.primary : colors.warmWood}
+                color={tissued ? themeAccent : colors.warmWood}
               />
               <Text style={[styles.actionTextMuted, tissued && styles.actionTextActive]}>
                 {t('community_tissue')} ({post.tissues_users?.length ?? 0})
@@ -163,6 +165,7 @@ function CommentItem({
   themeTextColor: string;
   themeSecondaryText: string;
 }) {
+  const styles = useStyles();
   const avatar = comment.commenter_profile?.avatar_url;
   const name = comment.commenter_profile?.nickname || t('community_anonymous');
 
@@ -218,7 +221,8 @@ function CommentItem({
 
 // ── Main Screen ─────────────────────────────────────────────
 export default function CommunityScreen() {
-  const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark } = useSettings();
+  const styles = useStyles();
+  const { themeAccent, themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark } = useSettings();
   const t = useT();
 
   const tabNav = useNavigation();
@@ -461,7 +465,7 @@ export default function CommunityScreen() {
   const ListEmpty = () => (
     <View style={styles.emptyContainer}>
       {loading ? (
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={themeAccent} />
       ) : (
         <>
           <MaterialIcons name="chat-bubble-outline" size={48} color={colors.slate300} />
@@ -482,7 +486,7 @@ export default function CommunityScreen() {
         ListEmptyComponent={ListEmpty}
         contentContainerStyle={styles.listContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={themeAccent} />
         }
       />
 
@@ -570,7 +574,7 @@ export default function CommunityScreen() {
 
             {commentsLoading ? (
               <View style={{ paddingVertical: 40, alignItems: 'center' }}>
-                <ActivityIndicator color={colors.primary} />
+                <ActivityIndicator color={themeAccent} />
               </View>
             ) : visibleComments.length === 0 ? (
               <View style={styles.emptyComments}>
@@ -670,7 +674,7 @@ export default function CommunityScreen() {
 }
 
 // ── Styles ───────────────────────────────────────────────────
-const styles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   container: { flex: 1 },
   listContent: { paddingBottom: 100 },
 
@@ -704,9 +708,7 @@ const styles = StyleSheet.create({
   },
   actionGroup: { flexDirection: 'row', gap: 16 },
   actionButton: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  actionTextPrimary: { fontSize: 11, fontWeight: '700', color: 'rgba(236,55,19,0.8)' },
   actionTextMuted: { fontSize: 11, fontWeight: '700', color: 'rgba(154,89,76,0.6)' },
-  actionTextActive: { color: colors.primary, fontWeight: '700' },
 
   // Empty
   emptyContainer: { alignItems: 'center', paddingVertical: 60 },
@@ -714,12 +716,6 @@ const styles = StyleSheet.create({
   emptySubText: { fontSize: 12, color: colors.slate400, marginTop: 4 },
 
   // FAB
-  fab: {
-    position: 'absolute', bottom: 24, right: 24, width: 56, height: 56, borderRadius: 28,
-    backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
-    shadowColor: colors.primary, shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35, shadowRadius: 12, elevation: 8,
-  },
 
   // Publish Modal
   modalOverlay: {
@@ -740,10 +736,6 @@ const styles = StyleSheet.create({
   },
   modalTextArea: { height: 120, textAlignVertical: 'top' },
   charCount: { fontSize: 11, color: colors.slate400, textAlign: 'right', marginBottom: 16, marginTop: -8 },
-  publishBtn: {
-    backgroundColor: colors.primary, borderRadius: 14, paddingVertical: 14,
-    alignItems: 'center',
-  },
   publishBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 
   // ── Comment Modal ──
@@ -780,7 +772,6 @@ const styles = StyleSheet.create({
   commentHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   commentName: { fontSize: 12, fontWeight: '700', color: colors.warmWood },
   commentTime: { fontSize: 10, color: colors.slate400 },
-  replyIndicator: { fontSize: 11, color: colors.primary, marginTop: 2 },
   commentContent: { fontSize: 13, color: colors.slate900, lineHeight: 18, marginTop: 3 },
   replyBtn: { fontSize: 11, fontWeight: '600', color: colors.warmWood, marginTop: 4 },
   commentActionRow: { flexDirection: 'row', gap: 14, marginTop: 4 },
@@ -804,9 +795,28 @@ const styles = StyleSheet.create({
     fontSize: 14, color: colors.slate900, backgroundColor: colors.softCream,
     maxHeight: 80,
   },
-  sendBtn: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: colors.primary,
-    alignItems: 'center', justifyContent: 'center',
-  },
 });
+
+function useStyles() {
+  const { hasPetColor, themeAccent, themePrimary } = useSettings();
+  return React.useMemo(() => ({ ...staticStyles, ...StyleSheet.create({
+    actionTextPrimary: { fontSize: 11, fontWeight: '700', color: hasPetColor ? themeAccent : themeAccent + 'cc' },
+    actionTextActive: { color: themeAccent, fontWeight: '700' },
+    fab: {
+      position: 'absolute', bottom: 24, right: 24, width: 56, height: 56, borderRadius: 28,
+      backgroundColor: themePrimary, alignItems: 'center', justifyContent: 'center',
+      shadowColor: themePrimary, shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.35, shadowRadius: 12, elevation: 8,
+    },
+    publishBtn: {
+      backgroundColor: themePrimary, borderRadius: 14, paddingVertical: 14,
+      alignItems: 'center',
+    },
+    replyIndicator: { fontSize: 11, color: themeAccent, marginTop: 2 },
+    sendBtn: {
+      width: 36, height: 36, borderRadius: 18,
+      backgroundColor: themePrimary,
+      alignItems: 'center', justifyContent: 'center',
+    },
+  }) }), [hasPetColor, themeAccent, themePrimary]);
+}

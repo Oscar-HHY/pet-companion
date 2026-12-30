@@ -1,3 +1,6 @@
+import { CarePlanSection } from '../components/CarePlanSection';
+import { CareCalendar } from '../components/CareCalendar';
+import { activityActions } from '../utils/activityActions';
 import { AffinityCard } from '../components/AffinityCard';
 import { syncPetWidget } from '../services/petWidget';
 import { PetSwitcher } from '../components/PetSwitcher';
@@ -19,6 +22,7 @@ import {
   uploadPetPhoto, PetActivity,
 } from '../services/PetDatabaseService';
 import { supabase } from '../services/supabaseClient';
+import { PET_THEME_COLORS } from '../theme/petTheme';
 import { useSettings } from '../context/SettingsContext';
 import { useT } from '../i18n';
 import { colors } from '../theme/colors';
@@ -27,6 +31,9 @@ import {
   startActivity, stopActivity,
   ActivityType, COMPANION_ACTIONS,
 } from '../services/liveActivity';
+
+const formatElapsed = (s: number) =>
+    `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
 
 function formatTime(isoStr: string): string {
   const d = new Date(isoStr);
@@ -69,6 +76,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
   profileUserId: string | null; currentUserId: string | null; isOwnPet: boolean;
   profile?: PetProfile | null; pets: PetProfile[]; onSelect: (id: string) => void;
 }) {
+  const styles = useStyles();
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
   const busy = React.useRef(false);
@@ -78,23 +86,10 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
   useEffect(() => unlock, []);
   const petId = creating ? null : profile?.id ?? null;
   const navigation = useNavigation();
-  const { themeBackground, isDark, themeTextColor, themeSecondaryText, themeCardBg } = useSettings();
+  const { hasPetColor, themeAccent, themeBackground, isDark, themeTextColor, themeSecondaryText, themeCardBg } = useSettings();
   const t = useT();
 
-  // Activity config using i18n
-  const ACTIVITY_ACTIONS = [
-    { type: 'feed', label: t('pet_feed'), icon: 'restaurant', color: '#f59e0b' },
-    { type: 'clean', label: t('pet_clean'), icon: 'cleaning-services', color: '#10b981' },
-    { type: 'walk', label: t('pet_walk'), icon: 'directions-walk', color: '#3b82f6' },
-    { type: 'bath', label: t('pet_bath'), icon: 'bathtub', color: '#8b5cf6' },
-    { type: 'play', label: t('pet_play'), icon: 'toys', color: '#ec4899' },
-  ] as const;
-
-  const ACTIVITY_MAP: Record<string, { label: string; icon: string; color: string }> = {};
-  for (const a of ACTIVITY_ACTIONS) {
-    ACTIVITY_MAP[a.type] = { label: a.label, icon: a.icon, color: a.color };
-  }
-
+  const ACTIVITY_ACTIONS = activityActions(t);
   const [refreshing, setRefreshing] = useState(false);
   const handleGoBack = () => {
     if (navigation.canGoBack()) navigation.goBack();
@@ -111,11 +106,11 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
   const [petStatus, setPetStatus] = useState<PetStatus>('idle');
   const [isStatusModalVisible, setIsStatusModalVisible] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [draftColor, setDraftColor] = useState<string | null>(null);
   const [draftName, setDraftName] = useState('');
   const [draftBreed, setDraftBreed] = useState('');
   const [draftAge, setDraftAge] = useState('');
   const [draftBio, setDraftBio] = useState('');
-  const [activities, setActivities] = useState<PetActivity[]>([]);
   const [activityLoading, setActivityLoading] = useState<string | null>(null);
 
   // ── 灵动陪伴舱状态 ──
@@ -152,17 +147,8 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
     }
   }, [profileUserId, profile]);
 
-  const loadActivities = useCallback(async () => {
-    if (!profileUserId) return;
-    try {
-      const list = await getPetActivities(profileUserId, 20, profile?.id);
-      setActivities(list);
-    } catch (e: any) {
-      console.warn('[PetProfile]', e.message);
-    }
-  }, [profileUserId, profile]);
-
-  useEffect(() => { loadActivities(); }, [loadActivities]);
+  const [calendarRevision, setCalendarRevision] = useState(0);
+  const refreshRecords = useCallback(() => setCalendarRevision(value => value + 1), []);
 
   // 从 WidgetAssetGenerator 返回时刷新 profile + 像素图映射
   useFocusEffect(useCallback(() => {
@@ -191,9 +177,10 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([isOwnPet ? refreshPets().catch(console.warn) : loadProfile(), loadActivities()]);
+    refreshRecords();
+    await (isOwnPet ? refreshPets().catch(console.warn) : loadProfile());
     setRefreshing(false);
-  }, [loadProfile, loadActivities]);
+  }, [loadProfile, refreshRecords, isOwnPet]);
 
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
@@ -224,6 +211,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
   const startEditing = () => {
     if (activeCompanionType || releaseLock.current) return;
     releaseLock.current = lockPetSelection();
+    setDraftColor(profile?.theme_color ?? null);
     setDraftName(petName); setDraftBreed(petBreed); setDraftAge(petAge); setDraftBio(petBio);
     setIsEditing(true);
   };
@@ -235,7 +223,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
     busy.current = true;
     setSaving(true);
     try {
-      const saved = await savePetProfile(currentUserId, petId ?? insertedId.current, { name, breed, age, bio, photo_url: originalPhoto, status: petStatus });
+      const saved = await savePetProfile(currentUserId, petId ?? insertedId.current, { name, breed, age, bio, theme_color: draftColor, photo_url: originalPhoto, status: petStatus });
       insertedId.current = saved.id;
       await refreshPets();
       unlock();
@@ -252,6 +240,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
     onAdd={isOwnPet ? () => {
       releaseLock.current = lockPetSelection();
       insertedId.current = null;
+      setDraftColor(null);
       setCreating(true); setIsEditing(true); setDraftName(''); setDraftBreed(''); setDraftAge(''); setDraftBio('');
       setOriginalPhoto(null); setPetStatus('idle');
     } : undefined} />;
@@ -295,8 +284,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
     return () => clearInterval(id);
   }, [activeCompanionType]);
 
-  const formatElapsed = (s: number) =>
-    `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
+
 
   const handleStartCompanion = async (type: ActivityType) => {
     if (releaseLock.current) return;
@@ -335,7 +323,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
     if (currentUserId && isOwnPet && finishedType && finishedDuration > 0) {
       try {
         await addPetActivity(currentUserId, finishedType, finishedDuration, profile?.id);
-        await loadActivities();
+        refreshRecords();
       } catch (e: any) {
         console.warn('addCompanionActivity:', e.message);
       }
@@ -347,7 +335,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
     setActivityLoading(actionType);
     try {
       await addPetActivity(currentUserId, actionType, undefined, profile?.id);
-      await loadActivities();
+      refreshRecords();
     } catch (e: any) {
       Alert.alert(t('failed'), e.message);
     } finally { setActivityLoading(null); }
@@ -364,7 +352,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
           text: t('delete'), style: 'destructive', onPress: async () => {
             try {
               await deletePetActivity(activity.id as number);
-              setActivities(prev => prev.filter(a => a.id !== activity.id));
+              refreshRecords();
             } catch (e: any) {
               Alert.alert(t('failed'), e.message);
             }
@@ -378,7 +366,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: themeBackground }]}>
         <View style={styles.emptyContainer}>
-          {profileState === 'loading' ? <ActivityIndicator color={colors.primary} /> : (
+          {profileState === 'loading' ? <ActivityIndicator color={themeAccent} /> : (
             <TouchableOpacity accessibilityRole="button" onPress={loadProfile} style={styles.createButton}>
               <MaterialIcons name="refresh" size={20} color="#fff" />
               <Text style={[styles.createButtonText, { flexShrink: 1 }]}>{t('memory_load_failed')}</Text>
@@ -416,7 +404,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
                   <Text style={[styles.modalOptionText, { color: themeTextColor }, isActive && styles.modalOptionTextActive]}>
                     {t(`status_${item}`)}
                   </Text>
-                  {isActive && <MaterialIcons name="check-circle" size={20} color={colors.primary} />}
+                  {isActive && <MaterialIcons name="check-circle" size={20} color={themeAccent} />}
                 </TouchableOpacity>
               );
             }}
@@ -435,7 +423,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={styles.emptyContainer}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={themeAccent} />}
         >
           {!isOwnPet && (
             <TouchableOpacity style={styles.backBarEmpty} onPress={handleGoBack} activeOpacity={0.7}>
@@ -444,7 +432,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
             </TouchableOpacity>
           )}
           <View style={styles.emptyIconCircle}>
-            <MaterialIcons name="pets" size={56} color="rgba(236,55,19,0.3)" />
+            <MaterialIcons name="pets" size={56} color={hasPetColor ? themeAccent : themeAccent + '4d'} />
           </View>
           <Text style={[styles.emptyTitle, { color: themeTextColor }]}>
             {isOwnPet ? t('pet_no_profile_own') : t('pet_no_profile_other')}
@@ -459,7 +447,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
                 <Text style={styles.createButtonText}>{t('pet_create_profile')}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.logoutButtonEmpty} activeOpacity={0.85} onPress={handleLogout}>
-                <MaterialIcons name="logout" size={18} color={colors.primary} />
+                <MaterialIcons name="logout" size={18} color={themeAccent} />
                 <Text style={styles.logoutButtonText}>{t('pet_logout')}</Text>
               </TouchableOpacity>
             </>
@@ -500,7 +488,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
                 )}
               </TouchableOpacity>
               <TouchableOpacity style={styles.uploadButton} onPress={pickImage} disabled={uploadingPhoto}>
-                <MaterialIcons name="photo-camera" size={16} color={colors.primary} />
+                <MaterialIcons name="photo-camera" size={16} color={themeAccent} />
                 <Text style={styles.uploadButtonText}>
                   {uploadingPhoto ? t('pet_uploading') : originalPhoto ? t('pet_change_photo') : t('pet_upload_photo')}
                 </Text>
@@ -516,6 +504,20 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
               <TextInput style={[styles.fieldInput, { color: themeTextColor }]} placeholder={t('pet_age_placeholder')} placeholderTextColor={colors.slate400} value={draftAge} onChangeText={setDraftAge} />
               <Text style={[styles.fieldLabel, { color: themeSecondaryText }]}>{t('pet_bio_label')}</Text>
               <TextInput style={[styles.fieldInput, styles.fieldTextArea, { color: themeTextColor }]} placeholder={t('pet_bio_placeholder')} placeholderTextColor={colors.slate400} value={draftBio} onChangeText={setDraftBio} multiline numberOfLines={4} textAlignVertical="top" />
+              <Text style={[styles.fieldLabel, { color: themeTextColor }]}>{t('pet_theme_color')}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                {[null, ...PET_THEME_COLORS].map(color => (
+                  <TouchableOpacity key={color ?? 'default'} onPress={() => setDraftColor(color)}
+                    accessibilityRole="radio" accessibilityLabel={color ? t('pet_theme_' + color.slice(1)) : t('pet_theme_default')}
+                    accessibilityState={{ selected: draftColor === color }}
+                    style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                    <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: color ?? colors.primary,
+                      alignItems: 'center', justifyContent: 'center' }}>
+                      {draftColor === color && <MaterialIcons name="check" size={20} color="#fff" />}
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </View>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -531,7 +533,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
     <ScrollView
       style={{ flex: 1 }}
       contentContainerStyle={{ paddingBottom: 100 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={themeAccent} />}
     >
       {!isOwnPet && (
         <TouchableOpacity style={styles.backBar} onPress={handleGoBack} activeOpacity={0.7}>
@@ -557,7 +559,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
         )}
         {isOwnPet && (
           <TouchableOpacity style={styles.editProfileButton} onPress={startEditing}>
-            <MaterialIcons name="edit" size={14} color={colors.primary} />
+            <MaterialIcons name="edit" size={14} color={themeAccent} />
             <Text style={styles.editProfileText}>{t('pet_edit_profile')}</Text>
           </TouchableOpacity>
         )}
@@ -568,14 +570,14 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
       {isOwnPet && profile && (
         <TouchableOpacity style={[styles.widgetEntry, { backgroundColor: themeCardBg }]}
           onPress={() => (navigation as any).navigate('PetRecap', { petId: profile.id })}>
-          <MaterialIcons name="calendar-month" size={22} color={colors.primary} />
+          <MaterialIcons name="calendar-month" size={22} color={themeAccent} />
           <Text style={[styles.widgetEntryTitle, { color: themeTextColor }]}>{t('recap_title')}</Text>
         </TouchableOpacity>
       )}
       {isOwnPet && (
         <TouchableOpacity style={[styles.widgetEntry, { backgroundColor: themeCardBg }]} activeOpacity={0.85} onPress={() => (navigation as any).navigate('WidgetAssetGenerator')}>
           <View style={styles.widgetEntryIcon}>
-            <MaterialIcons name="auto-awesome" size={22} color={colors.primary} />
+            <MaterialIcons name="auto-awesome" size={22} color={themeAccent} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.widgetEntryTitle, { color: themeTextColor }]}>{t('pet_widget_title')}</Text>
@@ -679,55 +681,16 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
             ))}
           </View>
         )}
-        {activities.length > 0 ? (
-          <View style={[styles.timelineCard, { backgroundColor: themeCardBg }]}>
-            <Text style={[styles.timelineTitle, { color: themeSecondaryText }]}>{t('pet_recent_log')}</Text>
-            {activities.map((item, index) => {
-              const cfg = ACTIVITY_MAP[item.action_type] || { label: item.action_type, icon: 'event', color: colors.slate400 };
-              const durationLabel = item.duration_seconds && item.duration_seconds > 0
-                ? `  ·  ${formatElapsed(item.duration_seconds)}`
-                : '';
-              return (
-                <View key={item.id ?? index} style={styles.timelineRow}>
-                  <View style={styles.timelineDotCol}>
-                    <View style={[styles.timelineDot, { backgroundColor: cfg.color }]}>
-                      <MaterialIcons name={cfg.icon as any} size={14} color="#fff" />
-                    </View>
-                    {index < activities.length - 1 && <View style={styles.timelineLine} />}
-                  </View>
-                  <View style={styles.timelineContent}>
-                    <Text style={[styles.timelineAction, { color: themeTextColor }]}>
-                      {cfg.label}{durationLabel}
-                    </Text>
-                    <Text style={styles.timelineTime}>{item.created_at ? formatTime(item.created_at) : ''}</Text>
-                  </View>
-                  {isOwnPet && (
-                    <TouchableOpacity
-                      onPress={() => handleDeleteActivity(item)}
-                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                      style={styles.timelineDeleteBtn}
-                    >
-                      <MaterialIcons name="delete-outline" size={20} color={colors.slate400} />
-                    </TouchableOpacity>
-                  )}
-                </View>
-              );
-            })}
-          </View>
-        ) : (
-          <View style={[styles.emptyActivityCard, { backgroundColor: themeCardBg }]}>
-            <MaterialIcons name="history" size={24} color={colors.slate300} />
-            <Text style={[styles.emptyActivityText, { color: themeSecondaryText }]}>
-              {isOwnPet ? t('pet_no_activity_hint') : t('pet_no_activity')}
-            </Text>
-          </View>
-        )}
+        {isOwnPet && currentUserId && profile ? (
+          <><CarePlanSection key={profile.id} owner={currentUserId} pets={pets} pet={profile} revision={calendarRevision} onChanged={refreshRecords} />
+          <CareCalendar owner={currentUserId} pets={pets} selectedPet={profile.id} revision={calendarRevision} onChanged={refreshRecords} onDelete={handleDeleteActivity} /></>
+        ) : <VisitorRecords {...{ profileUserId, petId: profile?.id, revision: calendarRevision }} />}
       </View>
 
       {isOwnPet && (
         <>
           <TouchableOpacity style={[styles.logoutButton, { backgroundColor: themeCardBg }]} activeOpacity={0.85} onPress={handleLogout}>
-            <MaterialIcons name="logout" size={20} color={colors.primary} />
+            <MaterialIcons name="logout" size={20} color={themeAccent} />
             <Text style={styles.logoutButtonText}>{t('pet_logout')}</Text>
           </TouchableOpacity>
         </>
@@ -737,42 +700,29 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
   );
 }
 
-const styles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.backgroundLight },
   backBar: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
   backBarEmpty: { flexDirection: 'row', alignItems: 'center', gap: 4, position: 'absolute', top: 8, left: 16, zIndex: 1 },
   backText: { fontSize: 15, fontWeight: '600', color: colors.warmWood },
   emptyContainer: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 40 },
-  emptyIconCircle: { width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(236,55,19,0.06)', alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
   emptyTitle: { fontSize: 20, fontWeight: '800', color: colors.slate900, textAlign: 'center' },
   emptyDesc: { fontSize: 14, color: colors.slate500, textAlign: 'center', marginTop: 8, lineHeight: 22 },
-  createButton: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 28, height: 52, paddingHorizontal: 32, borderRadius: 14, backgroundColor: colors.primary, shadowColor: colors.primary, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.25, shadowRadius: 12, elevation: 6 },
   createButtonText: { fontSize: 16, fontWeight: '700', color: '#fff' },
   logoutButtonEmpty: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 40, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20 },
   formHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16 },
   formCancel: { fontSize: 15, color: colors.slate500 },
   formTitle: { fontSize: 17, fontWeight: '700', color: colors.slate900 },
-  formSave: { fontSize: 15, fontWeight: '700', color: colors.primary },
   formPhotoSection: { alignItems: 'center', marginBottom: 20 },
-  formCard: { marginHorizontal: 20, backgroundColor: colors.white, borderRadius: 14, padding: 20, borderWidth: 1, borderColor: 'rgba(236,55,19,0.05)' },
   fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.slate700, marginBottom: 6, marginTop: 14 },
-  fieldInput: { height: 48, backgroundColor: 'rgba(128,128,128,0.06)', borderWidth: 1, borderColor: 'rgba(236,55,19,0.1)', borderRadius: 12, paddingHorizontal: 14, fontSize: 14, color: colors.slate900 },
   fieldTextArea: { height: 100, paddingTop: 12 },
   hero: { alignItems: 'center', paddingVertical: 28 },
-  uploadButton: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: colors.primaryLight },
-  uploadButtonText: { fontSize: 13, fontWeight: '600', color: colors.primary },
   photoOverlay: { ...StyleSheet.absoluteFillObject, borderRadius: 70, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
   petName: { fontSize: 28, fontWeight: '800', color: colors.slate900, marginTop: 12 },
-  petBreed: { fontSize: 14, fontWeight: '500', color: colors.primary, marginTop: 2 },
-  editProfileButton: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 10, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, backgroundColor: colors.primaryLight },
-  editProfileText: { fontSize: 13, fontWeight: '600', color: colors.primary },
-  widgetEntry: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 20, marginBottom: 20, padding: 16, backgroundColor: colors.white, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(236,55,19,0.08)' },
-  widgetEntryIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
   widgetEntryTitle: { fontSize: 14, fontWeight: '700', color: colors.slate900 },
   widgetEntryDesc: { fontSize: 11, color: colors.slate500, marginTop: 2 },
   section: { paddingHorizontal: 20, marginBottom: 20 },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: colors.slate900, marginBottom: 12 },
-  infoCard: { marginHorizontal: 20, marginBottom: 16, backgroundColor: colors.white, borderRadius: 14, padding: 20, borderWidth: 1, borderColor: 'rgba(236,55,19,0.05)' },
   infoRow: { marginBottom: 14 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
@@ -784,7 +734,6 @@ const styles = StyleSheet.create({
   activityBtn: { alignItems: 'center', flex: 1 },
   activityIconCircle: { width: 56, height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   activityLabel: { fontSize: 12, fontWeight: '600', color: colors.slate700 },
-  timelineCard: { backgroundColor: colors.white, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: 'rgba(236,55,19,0.05)' },
   timelineTitle: { fontSize: 14, fontWeight: '700', color: colors.slate700, marginBottom: 12 },
   timelineRow: { flexDirection: 'row', minHeight: 48 },
   timelineDotCol: { alignItems: 'center', width: 32, marginRight: 10 },
@@ -794,31 +743,17 @@ const styles = StyleSheet.create({
   timelineAction: { fontSize: 14, fontWeight: '600', color: colors.slate900 },
   timelineTime: { fontSize: 12, color: colors.slate400, marginTop: 2 },
   timelineDeleteBtn: { paddingHorizontal: 6, paddingTop: 4, alignSelf: 'flex-start' },
-  emptyActivityCard: { alignItems: 'center', paddingVertical: 24, backgroundColor: colors.white, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(236,55,19,0.05)', gap: 8 },
   emptyActivityText: { fontSize: 13, color: colors.slate400 },
-  shareButton: { marginHorizontal: 20, height: 52, backgroundColor: colors.primary, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 20, shadowColor: colors.primary, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.3, shadowRadius: 12, elevation: 6 },
   shareButtonText: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  logoutButton: { marginHorizontal: 20, height: 52, backgroundColor: colors.white, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 12, borderWidth: 1, borderColor: 'rgba(236,55,19,0.15)' },
-  logoutButtonText: { color: colors.primary, fontSize: 15, fontWeight: '700' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   modalSheet: { backgroundColor: colors.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingBottom: Platform.OS === 'ios' ? 40 : 24, paddingTop: 12 },
   modalHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.slate200, alignSelf: 'center', marginBottom: 16 },
   modalTitle: { fontSize: 17, fontWeight: '700', color: colors.slate900, marginBottom: 16 },
   modalOption: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: 'rgba(226,232,240,0.5)' },
-  modalOptionActive: { backgroundColor: 'rgba(236,55,19,0.04)', borderRadius: 12, marginHorizontal: -4, paddingHorizontal: 8 },
   modalOptionIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   modalOptionText: { fontSize: 15, fontWeight: '500', color: colors.slate900, flex: 1 },
-  modalOptionTextActive: { fontWeight: '700', color: colors.primary },
 
   // ── 灵动陪伴舱 ──────────────────────────────────────────────
-  companionDock: {
-    marginHorizontal: 20,
-    marginBottom: 16,
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(236,55,19,0.08)',
-  },
   companionDockHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -909,3 +844,94 @@ const styles = StyleSheet.create({
     opacity: 1,
   },
 });
+
+function useStyles() {
+  const { themePrimary, themeAccent, themePrimaryLight } = useSettings();
+  return React.useMemo(() => ({ ...staticStyles, ...StyleSheet.create({
+    emptyIconCircle: { width: 120, height: 120, borderRadius: 60, backgroundColor: themePrimary + '0f', alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
+    createButton: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 28, height: 52, paddingHorizontal: 32, borderRadius: 14, backgroundColor: themePrimary, shadowColor: themePrimary, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.25, shadowRadius: 12, elevation: 6 },
+    formSave: { fontSize: 15, fontWeight: '700', color: themeAccent },
+    formCard: { marginHorizontal: 20, backgroundColor: colors.white, borderRadius: 14, padding: 20, borderWidth: 1, borderColor: themePrimary + '0d' },
+    fieldInput: { height: 48, backgroundColor: 'rgba(128,128,128,0.06)', borderWidth: 1, borderColor: themePrimaryLight, borderRadius: 12, paddingHorizontal: 14, fontSize: 14, color: colors.slate900 },
+    uploadButton: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: themePrimaryLight },
+    uploadButtonText: { fontSize: 13, fontWeight: '600', color: themeAccent },
+    petBreed: { fontSize: 14, fontWeight: '500', color: themeAccent, marginTop: 2 },
+    editProfileButton: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 10, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, backgroundColor: themePrimaryLight },
+    editProfileText: { fontSize: 13, fontWeight: '600', color: themeAccent },
+    widgetEntry: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 20, marginBottom: 20, padding: 16, backgroundColor: colors.white, borderRadius: 14, borderWidth: 1, borderColor: themePrimary + '14' },
+    widgetEntryIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: themePrimaryLight, alignItems: 'center', justifyContent: 'center' },
+    infoCard: { marginHorizontal: 20, marginBottom: 16, backgroundColor: colors.white, borderRadius: 14, padding: 20, borderWidth: 1, borderColor: themePrimary + '0d' },
+    timelineCard: { backgroundColor: colors.white, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: themePrimary + '0d' },
+    emptyActivityCard: { alignItems: 'center', paddingVertical: 24, backgroundColor: colors.white, borderRadius: 14, borderWidth: 1, borderColor: themePrimary + '0d', gap: 8 },
+    shareButton: { marginHorizontal: 20, height: 52, backgroundColor: themePrimary, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 20, shadowColor: themePrimary, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.3, shadowRadius: 12, elevation: 6 },
+    logoutButton: { marginHorizontal: 20, height: 52, backgroundColor: colors.white, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 12, borderWidth: 1, borderColor: themePrimary + '26' },
+    logoutButtonText: { color: themeAccent, fontSize: 15, fontWeight: '700' },
+    modalOptionActive: { backgroundColor: themePrimary + '0a', borderRadius: 12, marginHorizontal: -4, paddingHorizontal: 8 },
+    modalOptionTextActive: { fontWeight: '700', color: themeAccent },
+    companionDock: {
+      marginHorizontal: 20,
+      marginBottom: 16,
+      borderRadius: 14,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: themePrimary + '14',
+    },
+  }) }), [themePrimary, themeAccent, themePrimaryLight]);
+}
+
+function VisitorRecords({ profileUserId, petId, revision }: { profileUserId: string | null; petId?: string; revision: number }) {
+  const styles = useStyles();
+  const t = useT();
+  const { themeSecondaryText, themeTextColor, themeCardBg } = useSettings();
+  const ACTIVITY_ACTIONS = activityActions(t);
+  const ACTIVITY_MAP: Record<string, { label: string; icon: string; color: string }> = {};
+  for (const a of ACTIVITY_ACTIONS) {
+    ACTIVITY_MAP[a.type] = { label: a.label, icon: a.icon, color: a.color };
+  }
+
+  const [activities, setActivities] = useState<PetActivity[]>([]);
+  useEffect(() => {
+    if (!profileUserId) return;
+    let active = true;
+    getPetActivities(profileUserId, 20, petId)
+      .then(rows => { if (active) setActivities(rows); })
+      .catch(console.warn);
+    return () => { active = false; };
+  }, [profileUserId, petId, revision]);
+
+  return activities.length > 0 ? (
+    <View style={[styles.timelineCard, { backgroundColor: themeCardBg }]}>
+      <Text style={[styles.timelineTitle, { color: themeSecondaryText }]}>{t('pet_recent_log')}</Text>
+      {activities.map((item, index) => {
+        const cfg = ACTIVITY_MAP[item.action_type] || { label: item.action_type, icon: 'event', color: colors.slate400 };
+        const durationLabel = item.duration_seconds && item.duration_seconds > 0
+          ? `  ·  ${formatElapsed(item.duration_seconds)}`
+          : '';
+        return (
+          <View key={item.id ?? index} style={styles.timelineRow}>
+            <View style={styles.timelineDotCol}>
+              <View style={[styles.timelineDot, { backgroundColor: cfg.color }]}>
+                <MaterialIcons name={cfg.icon as any} size={14} color="#fff" />
+              </View>
+              {index < activities.length - 1 && <View style={styles.timelineLine} />}
+            </View>
+            <View style={styles.timelineContent}>
+              <Text style={[styles.timelineAction, { color: themeTextColor }]}>
+                {cfg.label}{durationLabel}
+              </Text>
+              <Text style={styles.timelineTime}>{item.created_at ? formatTime(item.created_at) : ''}</Text>
+            </View>
+
+          </View>
+        );
+      })}
+    </View>
+  ) : (
+    <View style={[styles.emptyActivityCard, { backgroundColor: themeCardBg }]}>
+      <MaterialIcons name="history" size={24} color={colors.slate300} />
+      <Text style={[styles.emptyActivityText, { color: themeSecondaryText }]}>
+        {t('pet_no_activity')}
+      </Text>
+    </View>
+  );
+}

@@ -23,10 +23,11 @@ export const DrawerContext = React.createContext<{
 }>({ open: () => {}, close: () => {} });
 
 export default function DrawerWrapper({ children }: Props) {
+  const styles = useStyles();
   const [visible, setVisible] = useState(false);
   const translateX = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const navigation = useNavigation<any>();
-  const { themeCardBg, themeTextColor, isDark } = useSettings();
+  const { themeAccent, themeCardBg, themeTextColor, isDark } = useSettings();
   const t = useT();
 
   const open = useCallback(() => {
@@ -92,7 +93,7 @@ export default function DrawerWrapper({ children }: Props) {
         {visible && (
           <Animated.View style={[styles.drawer, { backgroundColor: isDark ? '#1e1e1e' : colors.softCream, transform: [{ translateX }] }]}>
             <View style={styles.drawerHeader}>
-              <MaterialIcons name="pets" size={32} color={colors.primary} />
+              <MaterialIcons name="pets" size={32} color={themeAccent} />
               <Text style={[styles.drawerTitle, { color: isDark ? '#f1f5f9' : colors.warmWood }]}>{t('drawer_title')}</Text>
             </View>
 
@@ -117,7 +118,7 @@ export default function DrawerWrapper({ children }: Props) {
 
             <View style={styles.drawerFooter}>
               <TouchableOpacity style={styles.logoutItem} onPress={handleLogout}>
-                <MaterialIcons name="logout" size={22} color={colors.primary} />
+                <MaterialIcons name="logout" size={22} color={themeAccent} />
                 <Text style={styles.logoutText}>{t('drawer_logout')}</Text>
               </TouchableOpacity>
             </View>
@@ -128,7 +129,7 @@ export default function DrawerWrapper({ children }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.35)',
@@ -156,5 +157,11 @@ const styles = StyleSheet.create({
     borderTopWidth: 1, borderTopColor: 'rgba(154,89,76,0.1)', paddingTop: 16,
   },
   logoutItem: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  logoutText: { fontSize: 15, fontWeight: '600', color: colors.primary },
 });
+
+function useStyles() {
+  const { themeAccent } = useSettings();
+  return React.useMemo(() => ({ ...staticStyles, ...StyleSheet.create({
+    logoutText: { fontSize: 15, fontWeight: '600', color: themeAccent },
+  }) }), [themeAccent]);
+}
