@@ -23,7 +23,7 @@ export default function ChatDetailScreen() {
   const route = useRoute();
   const navigation = useNavigation<Nav>();
   const { refreshBadge } = useContext(BadgeContext);
-  const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark, themeAccent } = useSettings();
+  const { themeBackground, themeTextColor, themeSecondaryText, themeCardBg, isDark, hasPetColor, themeAccent } = useSettings();
   const t = useT();
   const { friendId, friendName } = route.params as { friendId: string; friendName: string };
 
@@ -46,30 +46,31 @@ export default function ChatDetailScreen() {
     navigation.push('UserProfileView', { targetUserId: friendId });
   }, [navigation, friendId]);
 
+  const headerColor = hasPetColor ? themeAccent : isDark ? '#f1f5f9' : colors.warmWood;
   useEffect(() => {
     navigation.setOptions({
       headerShown: true,
       title: friendName,
-      headerTintColor: isDark ? '#f1f5f9' : colors.warmWood,
+      headerTintColor: headerColor,
       headerStyle: { backgroundColor: themeBackground },
-      headerTitleStyle: { color: isDark ? '#f1f5f9' : colors.warmWood, fontWeight: '700' as const },
+      headerTitleStyle: { color: headerColor, fontWeight: '700' as const },
       headerLeft: () => (
         <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginLeft: 4 }}>
-          <Ionicons name="chevron-back" size={24} color={isDark ? '#f1f5f9' : colors.warmWood} />
+          <Ionicons name="chevron-back" size={24} color={headerColor} />
         </TouchableOpacity>
       ),
       headerRight: () => (
         <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 4 }}>
           <TouchableOpacity onPress={() => setReportVisible(true)} style={{ padding: 8 }} activeOpacity={0.7}>
-            <MaterialIcons name="flag" size={20} color={isDark ? '#f1f5f9' : colors.warmWood} />
+            <MaterialIcons name="flag" size={20} color={headerColor} />
           </TouchableOpacity>
           <TouchableOpacity onPress={goToFriendProfile} style={{ padding: 8 }} activeOpacity={0.7}>
-            <Ionicons name="person-circle-outline" size={26} color={isDark ? '#f1f5f9' : colors.warmWood} />
+            <Ionicons name="person-circle-outline" size={26} color={headerColor} />
           </TouchableOpacity>
         </View>
       ),
     });
-  }, [navigation, friendName, goToFriendProfile, themeBackground, isDark]);
+  }, [navigation, friendName, goToFriendProfile, themeBackground, headerColor]);
 
   useEffect(() => {
     if (!currentUserId || !friendId) return;

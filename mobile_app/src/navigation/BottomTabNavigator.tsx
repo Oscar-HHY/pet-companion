@@ -27,17 +27,17 @@ const Tab = createBottomTabNavigator<BottomTabParamList>();
 
 function HamburgerButton() {
   const { open } = useContext(DrawerContext);
-  const { isDark } = useSettings();
+  const { hasPetColor, themeAccent, isDark } = useSettings();
   return (
     <TouchableOpacity onPress={open} style={{ marginLeft: 16 }}>
-      <Ionicons name="menu" size={26} color={isDark ? '#f1f5f9' : colors.warmWood} />
+      <Ionicons name="menu" size={26} color={hasPetColor ? themeAccent : isDark ? '#f1f5f9' : colors.warmWood} />
     </TouchableOpacity>
   );
 }
 
 export default function BottomTabNavigator() {
   const { unreadCount, unreadMsgCount } = useContext(BadgeContext);
-  const { themeAccent, themePrimary, themeBackground, isDark, themeTextColor, themeCardBg } = useSettings();
+  const { hasPetColor, themeAccent, themePrimary, themeBackground, isDark, themeTextColor, themeCardBg } = useSettings();
   const t = useT();
 
   return (
@@ -46,7 +46,7 @@ export default function BottomTabNavigator() {
         headerShown: true,
         headerLeft: () => <HamburgerButton />,
         headerStyle: { backgroundColor: themeBackground, elevation: 0, shadowOpacity: 0 },
-        headerTitleStyle: { color: isDark ? '#f1f5f9' : colors.warmWood, fontWeight: '700' },
+        headerTitleStyle: { color: hasPetColor ? themeAccent : isDark ? '#f1f5f9' : colors.warmWood, fontWeight: '700' },
         tabBarActiveTintColor: themeAccent,
         tabBarInactiveTintColor: isDark ? '#94a3b8' : colors.slate400,
         tabBarStyle: {

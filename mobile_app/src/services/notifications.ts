@@ -101,17 +101,21 @@ export async function reminderAvatar(key: string) {
 
 export async function reminderPicture(profile: PetProfile | null) {
   if (Platform.OS !== 'ios' || !FileSystem.cacheDirectory) return;
-  const path = picturePath();
+  let avatar: string | undefined;
   try {
     const key = profile?.id ?? (await supabase.auth.getSession()).data.session?.user.id;
-    if (!key) return;
-    const source = await reminderAvatar(key) || profile?.pixel_avatar_url || profile?.photo_url;
-    if (!source) return;
-    if (source.startsWith('file:')) await FileSystem.copyAsync({ from: source, to: path });
-    else if ((await FileSystem.downloadAsync(source, path)).status !== 200) throw new Error('Unavailable picture');
-    return path;
-  } catch {
-    await releasePicture(path);
+    if (key) avatar = await reminderAvatar(key);
+  } catch { /* Try the profile pictures below. */ }
+  for (const source of [avatar, profile?.pixel_avatar_url, profile?.photo_url]) {
+    if (!source) continue;
+    const path = picturePath();
+    try {
+      if (source.startsWith('file:')) await FileSystem.copyAsync({ from: source, to: path });
+      else if ((await FileSystem.downloadAsync(source, path)).status !== 200) throw new Error('Unavailable picture');
+      return path;
+    } catch {
+      await releasePicture(path);
+    }
   }
 }
 
@@ -121,7 +125,7 @@ export async function scheduleWithPicture(nextDueDate: string, title: string, bo
     content: {
       title, body, sound: Platform.OS === 'ios' ? 'default' : undefined,
       data: { kind, nextDueDate, ...(kind === 'plan' && { time, dailyPlan }), ...(pictureVersion && { pictureVersion }) },
-      attachments: picture ? [attachment(picture)] : undefined,
+      ...(picture && { attachments: [attachment(picture)] }),
     },
     trigger: daily ? { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: Number(time.slice(0,2)), minute: Number(time.slice(3)) }
       : { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(nextDueDate + 'T' + time + ':00') },
@@ -173,7 +177,7 @@ export async function scheduleTestReminder(title: string, body: string, pet: Pet
   if (!ok) return false;
   try {
     return !!await scheduleWithPetPicture(pet, picture => Notifications.scheduleNotificationAsync({
-      content: { title, body, attachments: picture ? [attachment(picture)] : undefined, sound: Platform.OS === 'ios' ? 'default' : undefined },
+      content: { title, body, ...(picture && { attachments: [attachment(picture)] }), sound: Platform.OS === 'ios' ? 'default' : undefined },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
         seconds: 15,

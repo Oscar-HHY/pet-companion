@@ -27,14 +27,14 @@ interface PetAvatarProps {
 }
 
 export default function PetAvatar({ imageUrl, status = 'idle', size = 160, onStatusPress, isVisitor = false }: PetAvatarProps) {
-  const { hasPetColor, themeAccent } = useSettings();
+  const { hasPetColor, themePrimary, themeAccent } = useSettings();
   const styles = useStyles();
   const t = useT();
   const config = STATUS_CONFIG[status];
   const borderRadius = size / 2;
 
   const badge = (
-    <View style={[styles.statusBadge, { backgroundColor: config.color }]}>
+    <View style={[styles.statusBadge, { backgroundColor: hasPetColor && status === 'happy' ? themePrimary : config.color }]}>
       <MaterialIcons name={config.icon as any} size={12} color="#fff" />
       <Text style={styles.statusText}>{t(`status_${status}`)}</Text>
     </View>

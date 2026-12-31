@@ -41,6 +41,15 @@ function formatTime(isoStr: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+async function downloadAvatar(url: string, path: string) {
+  try {
+    const result = await FileSystem.downloadAsync(url, path);
+    if (result.status === 200) return result.uri;
+  } catch { /* Discard any partial file. */ }
+  await FileSystem.deleteAsync(path, { idempotent: true }).catch(() => {});
+  return null;
+}
+
 export default function PetProfileScreen() {
   const route = useRoute();
   const targetUserId = (route.params as any)?.targetUserId as string | undefined;
@@ -86,7 +95,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
   useEffect(() => unlock, []);
   const petId = creating ? null : profile?.id ?? null;
   const navigation = useNavigation();
-  const { hasPetColor, themeAccent, themeBackground, isDark, themeTextColor, themeSecondaryText, themeCardBg } = useSettings();
+  const { hasPetColor, themePrimary, themeAccent, themeBackground, isDark, themeTextColor, themeSecondaryText, themeCardBg } = useSettings();
   const t = useT();
 
   const ACTIVITY_ACTIONS = activityActions(t);
@@ -96,6 +105,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
     else (navigation as any).navigate('Community');
   };
 
+  const backColor = hasPetColor ? themeAccent : isDark ? '#f1f5f9' : colors.warmWood;
   const [petName, setPetName] = useState('');
   const [petBreed, setPetBreed] = useState('');
   const [petAge, setPetAge] = useState('');
@@ -165,15 +175,15 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
   // pixel_avatar_url 是 OpenAI 临时 URL（1小时过期）
   // 拿到后立刻下载到本地缓存，保证 Live Activity 调用时不会因 URL 过期而失败
   useEffect(() => {
-    if (!pixelAvatarUrl) { setLocalAvatarPath(null); return; }
+    setLocalAvatarPath(null);
+    if (!pixelAvatarUrl) return;
+    let active = true;
     const localUri = (FileSystem.cacheDirectory ?? '') + `companion_pixel_${petId ?? currentUserId}.jpg`;
-    FileSystem.downloadAsync(pixelAvatarUrl, localUri)
-      .then(({ uri }) => setLocalAvatarPath(uri))
-      .catch(() => {
-        console.warn('[PetProfile] 像素头像缓存失败，Live Activity 将使用 emoji');
-        setLocalAvatarPath(null);
-      });
-  }, [pixelAvatarUrl]);
+    downloadAvatar(pixelAvatarUrl, localUri).then(uri => {
+      if (active) setLocalAvatarPath(uri);
+    });
+    return () => { active = false; };
+  }, [pixelAvatarUrl, petId, currentUserId]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -294,12 +304,11 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
 
     // 备选：通用像素图（本地缓存 / 即时下载）
     if (!avatar) avatar = localAvatarPath;
-    if (!avatar && pixelAvatarUrl) {
-      try {
-        const localUri = (FileSystem.cacheDirectory ?? '') + `companion_fallback_${petId ?? currentUserId}.jpg`;
-        const res = await FileSystem.downloadAsync(pixelAvatarUrl, localUri);
-        avatar = res.uri;
-      } catch {}
+    for (const url of [pixelAvatarUrl, originalPhoto]) {
+      if (avatar) break;
+      if (!url) continue;
+      const localUri = (FileSystem.cacheDirectory ?? '') + `companion_fallback_${petId ?? currentUserId}.jpg`;
+      avatar = await downloadAvatar(url, localUri);
     }
 
     const result = await startActivity(petName || t('companion_fallback_pet_name'), type, avatar);
@@ -398,7 +407,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
                   activeOpacity={0.7}
                   onPress={() => handleSelectStatus(item)}
                 >
-                  <View style={[styles.modalOptionIcon, { backgroundColor: cfg.color }]}>
+                  <View style={[styles.modalOptionIcon, { backgroundColor: hasPetColor && item === 'happy' ? themePrimary : cfg.color }]}>
                     <MaterialIcons name={cfg.icon as any} size={18} color="#fff" />
                   </View>
                   <Text style={[styles.modalOptionText, { color: themeTextColor }, isActive && styles.modalOptionTextActive]}>
@@ -427,8 +436,8 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
         >
           {!isOwnPet && (
             <TouchableOpacity style={styles.backBarEmpty} onPress={handleGoBack} activeOpacity={0.7}>
-              <Ionicons name="chevron-back" size={22} color={isDark ? '#f1f5f9' : colors.warmWood} />
-              <Text style={[styles.backText, { color: isDark ? '#f1f5f9' : colors.warmWood }]}>{t('back')}</Text>
+              <Ionicons name="chevron-back" size={22} color={backColor} />
+              <Text style={[styles.backText, { color: backColor }]}>{t('back')}</Text>
             </TouchableOpacity>
           )}
           <View style={styles.emptyIconCircle}>
@@ -537,8 +546,8 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
     >
       {!isOwnPet && (
         <TouchableOpacity style={styles.backBar} onPress={handleGoBack} activeOpacity={0.7}>
-          <Ionicons name="chevron-back" size={22} color={isDark ? '#f1f5f9' : colors.warmWood} />
-          <Text style={[styles.backText, { color: isDark ? '#f1f5f9' : colors.warmWood }]}>{t('back')}</Text>
+          <Ionicons name="chevron-back" size={22} color={backColor} />
+          <Text style={[styles.backText, { color: backColor }]}>{t('back')}</Text>
         </TouchableOpacity>
       )}
 
@@ -650,7 +659,7 @@ function PetProfileContent({ profileUserId, currentUserId, isOwnPet, profile, pe
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>STATUS</Text>
           <View style={styles.statusRow}>
-            <View style={[styles.statusDot, { backgroundColor: STATUS_CONFIG[petStatus].color }]} />
+            <View style={[styles.statusDot, { backgroundColor: hasPetColor && petStatus === 'happy' ? themePrimary : STATUS_CONFIG[petStatus].color }]} />
             <Text style={[styles.infoValue, { color: themeTextColor }]}>{t(`status_${petStatus}`)}</Text>
           </View>
         </View>

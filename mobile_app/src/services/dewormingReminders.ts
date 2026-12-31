@@ -124,19 +124,25 @@ async function reconcile(ask: boolean) {
   }
   if (await sessionId() !== id) return false;
   for (const identifier of stale) await Notifications.cancelScheduledNotificationAsync(identifier);
+  let success = true;
   for (const pet of pets) {
     const entries = Array.from(missing.values()).filter(item => item.pet.id === pet.id);
     if (!entries.length) continue;
     const picture = await reminderPicture(pet);
     try {
       for (const { identifier, date, body, pictureVersion, title, kind, time, repeat, dailyPlan } of entries) {
-        await scheduleWithPicture(date, title, body, kind, picture, identifier, pictureVersion, time, repeat, dailyPlan);
+        try {
+          await scheduleWithPicture(date, title, body, kind, picture, identifier, pictureVersion, time, repeat, dailyPlan);
+        } catch (error) {
+          success = false;
+          console.warn('[deworming] schedule reminder', identifier, error);
+        }
       }
     } finally {
       await releasePicture(picture);
     }
   }
-  return true;
+  return success;
 }
 
 let pending = Promise.resolve(false);
