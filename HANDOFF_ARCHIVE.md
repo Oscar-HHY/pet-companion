@@ -117,3 +117,29 @@ Mainland China row, moved 2026-12-30:
 7. Rotate Supabase DB password (deferred).
 8. Monetization: v1.x later, freemium subscription preferred over ads.
 10. Leftover partial CocoaPods gem install in `~/.gem` (from a failed `gem install cocoapods` on system Ruby 2.6, session 14) — harmless; CocoaPods is still NOT usable on this Mac, so no new native modules (e.g. expo-image-manipulator for photo downscaling) until it is installed (needs a newer Ruby, e.g. Homebrew).
+
+
+## Moved from HANDOFF.md on 2026-12-31 (session 22)
+
+- **Checked in session 21**: `tsc` clean; Debug simulator build; 11 temporary logic tests (plans, 7-day rule, re-anchoring, daily goal, 6-week grid, two pets, reminder dates) in two time zones; `care_plans` access rules tested live in a rolled-back transaction; security advisors show nothing about the new table. The tests are not in the repo.
+- **Widget size**: rendered outside the Home Screen at default text size, a 6-week month with 4 pets fits (large 251 of 287 pt on the smallest iPhone, medium 99 of 116 pt). Larger text sizes not tried.
+- **Not checked**: `delete-account` v12 has not been called; the theme changes screen by screen were not reviewed.
+
+- **Widget size limit**: iOS refuses a timeline archive that is too large (13.3 MB refused, 9.4 MB accepted) and shows a grey placeholder. Now 12 entries (2 h): normal rotation 6.2 MB, worst case (all grooming) 8.0 MB, all meow + stretch 4.1 MB. Re-measure (`*.chrono-timeline` files, chronod log "too large timeline archive") before adding frames, bigger pictures or entries.
+
+3. **Performance advisors** (not bugs at current scale): 63 RLS policies call `auth.uid()` per row (wrap as `(select auth.uid())`), 11 unindexed FKs (chat_messages, post_comments, memory_*, friendships, profile_visits).
+
+- `feature/calendar-theme` branches from `feature/multi-pet` (`69450a3`); first pushed 2026-12-30.
+- `origin/main` (`Oscar-HHY/pet-companion`, public): `main` and `feature/multi-pet` pushed 2026-12-24. **Wrap-up commits are pushed automatically** after a secrets check (user rule, 2026-12-24); no force-push. The repo stays public (user decision). History was rewritten once on 2026-12-24 to remove personal details, so older commit ids no longer match; commits use the GitHub noreply address (repo-local `user.email`).
+
+- Git auth: global `credential.https://github.com.helper` → `gh auth git-credential` (gh logged in as **Oscar-HHY**), set 2026-10-16. The macOS keychain still has an old **Oscar2721** GitHub credential with no access to these repos; it is no longer used for github.com.
+
+### Calendar update, session 20 file table
+
+| Part | Files (`mobile_app/src` unless noted) | Behaviour |
+|---|---|---|
+| Theme | `theme/petTheme.ts`, `context/SettingsContext.tsx`, most screens | Colour follows the current pet. Login, register, EULA and semantic colours (errors etc.) unchanged |
+| Calendar | `components/CareCalendar.tsx`, `utils/careCalendar.ts`, `utils/activityActions.ts` | Replaces the 日常互动/最近记录 panel; all pets, states done / due / missed; back-fill up to 30 days |
+| Plans | `components/CarePlanSection.tsx`, `utils/carePlans.ts`, `PetDatabaseService.ts` | Daily (minutes goal for walk/play) or every 1–24 months; monthly due date counts from the last record; reminder on by default (20:00 daily, 09:00 monthly) |
+| Reminders | `services/dewormingReminders.ts`, `services/notifications.ts`, `utils/deworming.ts`; `ios/mobileapp/AppDelegate.swift`, `plugins/reminderCleanup.swift.inc` | An uncleared deworming or monthly-plan reminder is dropped after 7 days (`GRACE_DAYS`), shown as 未完成, then returns on the next cycle date |
+| Widget | `services/petWidget.ts`; `ios/CompanionLiveActivityExtension/CareCalendarWidget.swift`, `SharedPetStore.swift` | Large = month, medium = this week. Daily plans show only today's item as text, no dots |
